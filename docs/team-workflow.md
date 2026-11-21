@@ -60,7 +60,18 @@ Nobody's work should change what a teammate is running until that teammate decid
 - `DATABASE_URL=...?schema=dev_<yourname>&connection_limit=3` for your development data, then `npx prisma migrate deploy` and `npm run seed` in `server/` once to set it up.
 - `TEST_DATABASE_URL=...?schema=projectbridge_test_<yourname>` for your test runs, so two people running the full suite at once no longer fail each other's runs. The test setup builds that schema by itself.
 
-Creating a personal schema adds a schema to the shared Supabase project, so tell the team lead before the first one.
+The app's database account (`projectbridge_app`) is not allowed to create schemas, so the **owner of the Supabase project** creates them once in the Supabase dashboard (**SQL Editor**), giving them to the app account so migrations and tests can build tables there:
+
+```sql
+CREATE SCHEMA dev_shezad AUTHORIZATION projectbridge_app;
+CREATE SCHEMA projectbridge_test_shezad AUTHORIZATION projectbridge_app;
+```
+
+Use the same two lines with your own name. Then, in your own `server/.env`, change `schema=public` to `schema=dev_<yourname>` in **both** `DATABASE_URL` and `DIRECT_URL` (migrations use `DIRECT_URL`; leaving it on `public` would change the shared tables), and the test schema in `TEST_DATABASE_URL`. Keep the old lines as comments so you can switch back to the team data.
+
+| Person | Schemas | Status |
+|--------|---------|--------|
+| Shezad | `dev_shezad`, `projectbridge_test_shezad` | Waiting for the Supabase owner to run the two lines above (22 Nov) |
 
 ## The shared database
 
