@@ -52,4 +52,17 @@ Each of us shares work from our own GitHub copy, by sending the link to the team
 
 ### Access
 
-_To be filled in once we decide how each copy is shared (public, or private with the four of us as collaborators)._
+Copies are **private**, shared only with the four of us:
+
+- Shezad's copy: `https://github.com/mynameismrcheese007-cmd/Project_Bridge_Private` (latest work on `fix/db-stall`).
+- To share your own copy the same way: create a private repository on GitHub, push your branch there, then **Settings → Collaborators → Add people** and invite the other three by their GitHub usernames.
+
+GitHub has no "ask to pull, owner approves" button. Instead the owner invites each teammate once; they get an email and a GitHub notification, accept it, and from then on can pull at any time. Nobody else can see or pull a private copy. The owner can remove a collaborator in the same settings page.
+
+Pull from a private copy the same way as before; GitHub asks you to sign in the first time (`gh auth login` makes that a one-time step):
+
+```bash
+git pull https://github.com/mynameismrcheese007-cmd/Project_Bridge_Private.git fix/db-stall
+```
+
+`NiyamulGoni/Project_Bridge` itself is still public, so anything merged there can be seen by anyone. Making it private is Niyamul's choice, in that repository's settings.
