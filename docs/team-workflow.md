@@ -36,6 +36,32 @@ If you could not finish a step (the suite was cut short, the database was down),
 
 That is all. You do **not** run the full suite again, because the pusher already did. Run a single test file only if you are about to change that area, or if something looks broken.
 
+## Keeping everyone's work separate until they pull
+
+Nobody's work should change what a teammate is running until that teammate decides to pull. Git already gives us this for **code**; the **shared database** is the one place where a change reaches everyone at once, so it has its own rules.
+
+**Code: isolated by git.**
+
+- You work and push only in **your own copy**, on a branch named for the work (`fix/…`, `feat/…`). Pushing there changes nothing on anyone else's machine.
+- A teammate sees your work only when they run `git pull` from your link. Until then they keep running their own version, untouched.
+- Nobody pushes to another person's copy or branch. Combining work into `NiyamulGoni/Project_Bridge` `master` is done only by Niyamul, when he pulls.
+- If two people changed the same lines, git stops at the pull and shows a conflict instead of overwriting anything. The person pulling resolves it, or asks the author.
+
+**Database: shared by everyone at once, so every change must leave older code working.**
+
+- A migration on the shared database is seen by everyone immediately, including teammates who have not pulled the code yet. So a migration may only **add**: new tables, new columns that are nullable or have a default, new indexes. Older code simply ignores them.
+- Never **rename, drop or change the type** of a column or table in the same step that starts using the new shape. If something must go, first stop using it, wait until everyone has pulled that code, then remove it in a later migration.
+- Both migrations from 21–22 Nov (`email_verification`, `report_categories`) follow this: Niyamul's current `master` keeps working against the updated database.
+- Apply a migration to the shared database only with the team lead's OK, and announce it in the same message as the push.
+- For risky experiments, use a **personal schema** instead of the shared one (below), so nothing you try can reach the team.
+
+**Personal schemas (optional, recommended for experiments and full test runs).** One Supabase database can hold separate schemas. Pointing your own `server/.env` at your own schema gives you a private copy of the tables that nobody else uses:
+
+- `DATABASE_URL=...?schema=dev_<yourname>&connection_limit=3` for your development data, then `npx prisma migrate deploy` and `npm run seed` in `server/` once to set it up.
+- `TEST_DATABASE_URL=...?schema=projectbridge_test_<yourname>` for your test runs, so two people running the full suite at once no longer fail each other's runs. The test setup builds that schema by itself.
+
+Creating a personal schema adds a schema to the shared Supabase project, so tell the team lead before the first one.
+
 ## The shared database
 
 - All four of us use **one** Supabase database. A migration applied once is there for everyone straight away; nobody re-applies it after pulling.
@@ -58,6 +84,21 @@ Copies are **private**, shared only with the four of us:
 - To share your own copy the same way: create a private repository on GitHub, push your branch there, then **Settings → Collaborators → Add people** and invite the other three by their GitHub usernames.
 
 GitHub has no "ask to pull, owner approves" button. Instead the owner invites each teammate once; they get an email and a GitHub notification, accept it, and from then on can pull at any time. Nobody else can see or pull a private copy. The owner can remove a collaborator in the same settings page.
+
+**Inviting a teammate (owner):**
+
+1. Open the repository on GitHub, then **Settings → Collaborators** (GitHub may ask for your password again).
+2. Click **Add people** and type their GitHub **username, full name or email address**. The email works even if you do not remember the username, as long as it is the one their GitHub account uses.
+3. Pick them from the list and click **Add to this repository**.
+
+**Accepting (teammate):** open the email from GitHub, or the bell icon on github.com, or go straight to `https://github.com/<owner>/<repo>/invitations`, and click **Accept invitation**. Invitations expire after 7 days; the owner can send a new one.
+
+Personal GitHub repositories have no read-only level, so a collaborator can also push to your copy. Under this agreement nobody pushes to someone else's copy; each person pushes only to their own.
+
+| Copy | Invited | Status |
+|------|---------|--------|
+| Shezad's `Project_Bridge_Private` | NiyamulGoni | Invited 22 Nov, waiting to accept |
+| | The other two teammates | Not yet: usernames or emails needed |
 
 Pull from a private copy the same way as before; GitHub asks you to sign in the first time (`gh auth login` makes that a one-time step):
 
