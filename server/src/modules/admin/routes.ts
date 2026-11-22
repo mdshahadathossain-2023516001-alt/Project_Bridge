@@ -6,7 +6,9 @@ import { validateBody } from '../../middleware/validate.js';
 import { approvalSchema, reviewNoteSchema } from '../projects/schemas.js';
 import { dismissReportSchema } from '../reports/schemas.js';
 import * as offers from '../offers/service.js';
+import { auditListQuery, listAudit } from './audit.js';
 import * as moderation from './moderation.js';
+import { waitingCounts } from './overview.js';
 import * as reports from './reports.js';
 import * as reviews from './reviews.js';
 
@@ -17,6 +19,11 @@ adminRouter.use(requireRole('ADMIN'));
 
 adminRouter.get('/ping', (req, res) => {
   res.json({ ok: true, message: `Admin access granted to ${req.user!.name}.` });
+});
+
+// Counts only, no content, so the review gate covers it like the queues it summarises.
+adminRouter.get('/overview', requirePermission('review'), async (_req, res) => {
+  res.json(await waitingCounts());
 });
 
 adminRouter.get('/reviews', requirePermission('review'), async (req, res) => {
@@ -95,6 +102,11 @@ adminRouter.post('/projects/:id/re-review', requirePermission('removeProject'), 
 
 adminRouter.get('/users', requirePermission('controlAccess'), async (req, res) => {
   res.json(await moderation.listUsers(parseQuery(moderation.userListQuery, req.query, 'Invalid user search.')));
+});
+
+// S5: the whole audit log, searchable. Same gate as one account's history.
+adminRouter.get('/audit', requirePermission('controlAccess'), async (req, res) => {
+  res.json(await listAudit(parseQuery(auditListQuery, req.query, 'Invalid audit filter.')));
 });
 
 adminRouter.get('/users/:id/audit', requirePermission('controlAccess'), async (req, res) => {

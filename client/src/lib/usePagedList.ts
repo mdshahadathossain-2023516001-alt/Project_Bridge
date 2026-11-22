@@ -7,20 +7,24 @@ const withPage = (path: string, page: number) => `${path}${path.includes('?') ? 
  * Loads a paged list: the first page on mount or when `path` changes, then one more page per
  * `loadMore`. `reload` starts again from page 1, which also drops items a decision just cleared.
  */
-export function usePagedList<T>(path: string) {
+export function usePagedList<T, Extra extends object = object>(path: string) {
   const [items, setItems] = useState<T[] | null>(null);
+  // Anything else the first page returned, such as the choices for a filter.
+  const [extra, setExtra] = useState<Extra | null>(null);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
 
-  const fetchPage = useCallback((n: number) => api<Page<T>>(withPage(path, n)), [path]);
+  const fetchPage = useCallback((n: number) => api<Page<T> & Extra>(withPage(path, n)), [path]);
 
   const reload = useCallback(async () => {
     setError('');
     try {
       const res = await fetchPage(1);
-      setItems(res.items);
+      const { items: first, page: _page, hasMore: _hasMore, ...rest } = res;
+      setItems(first);
+      setExtra(rest as unknown as Extra);
       setPage(1);
       setHasMore(res.hasMore);
     } catch (err) {
@@ -52,5 +56,5 @@ export function usePagedList<T>(path: string) {
     }
   }, [fetchPage, page]);
 
-  return { items, hasMore, loadingMore, loadMore, reload, error, setError };
+  return { items, extra, hasMore, loadingMore, loadMore, reload, error, setError };
 }

@@ -257,6 +257,13 @@ export async function changePassword(user: AuthUser, sessionId: string, currentP
   }, TX_OPTIONS);
 }
 
+/** Signs out every other device; returns how many sessions ended. */
+export async function signOutOtherDevices(user: AuthUser, sessionId: string): Promise<number> {
+  const { count } = await prisma.session.deleteMany({ where: { userId: user.id, id: { not: sessionId } } });
+  if (count > 0) await audit('SIGNED_OUT_OTHER_DEVICES', user.id, user.id, `${count} session(s)`);
+  return count;
+}
+
 /** Always succeeds from the caller's view so it cannot be used to probe for accounts. */
 export async function forgotPassword(email: string): Promise<void> {
   const user = await prisma.user.findUnique({ where: { email } });

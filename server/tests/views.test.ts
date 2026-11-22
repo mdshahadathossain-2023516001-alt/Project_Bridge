@@ -303,6 +303,8 @@ const GET_ROUTES: GetRoute[] = [
   { router: 'admin', path: '/users', urls: () => ['/api/admin/users', '/api/admin/users?q=test'], statuses: adminOnly },
   { router: 'admin', path: '/users/:id/audit', urls: () => [`/api/admin/users/${users.uploader.id}/audit`], statuses: adminOnly },
   { router: 'admin', path: '/role-requests', urls: () => ['/api/admin/role-requests'], statuses: adminOnly },
+  { router: 'admin', path: '/overview', urls: () => ['/api/admin/overview'], statuses: adminOnly },
+  { router: 'admin', path: '/audit', urls: () => ['/api/admin/audit', '/api/admin/audit?action=ROLE_CHANGED', `/api/admin/audit?person=${encodeURIComponent('Test')}&from=2026-01-01&to=2030-12-31`], statuses: adminOnly },
   { router: 'messaging', path: '/requests', urls: () => ['/api/messaging/requests', '/api/messaging/requests?box=outgoing'], statuses: signedIn },
   { router: 'notifications', path: '/', urls: () => ['/api/notifications'], statuses: signedIn },
   { router: 'notifications', path: '/unread-count', urls: () => ['/api/notifications/unread-count'], statuses: signedIn },

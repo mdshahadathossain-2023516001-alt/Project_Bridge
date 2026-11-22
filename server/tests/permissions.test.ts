@@ -61,6 +61,7 @@ const PROJECT_ROUTES: ListedRoute[] = [
 /** Every route on adminRouter. */
 const ADMIN_ROUTES: ListedRoute[] = [
   { method: 'get', path: '/ping', gate: 'adminRole' },
+  { method: 'get', path: '/overview', gate: 'review' },
   { method: 'get', path: '/reviews', gate: 'review' },
   { method: 'post', path: '/reviews/projects/:id/approve', gate: 'review' },
   { method: 'post', path: '/reviews/projects/:id/request-changes', gate: 'review', body: { note: 'Please add a demo.' } },
@@ -78,6 +79,7 @@ const ADMIN_ROUTES: ListedRoute[] = [
   { method: 'post', path: '/projects/:id/remove', gate: 'removeProject', body: { reason: 'Copied work.', reportId: 'no-such-report' } },
   { method: 'post', path: '/projects/:id/re-review', gate: 'removeProject', body: { reason: 'The owner fixed it.' } },
   { method: 'get', path: '/users', gate: 'controlAccess' },
+  { method: 'get', path: '/audit', gate: 'controlAccess' },
   { method: 'get', path: '/users/:id/audit', gate: 'controlAccess' },
   { method: 'post', path: '/users/:id/status', gate: 'controlAccess', body: { status: 'RESTRICTED', reason: 'Spam comments.' } },
   { method: 'get', path: '/role-requests', gate: 'changeRole' },

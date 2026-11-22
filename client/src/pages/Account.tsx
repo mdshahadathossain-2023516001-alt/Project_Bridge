@@ -86,6 +86,8 @@ export function Account() {
 
       <PasswordRecovery email={user.email} hasPassword={user.hasPassword} />
 
+      <OtherDevices />
+
       {user.role === 'UPLOADER' && <RoleRequest active={user.status === 'ACTIVE'} />}
 
       <ActivityStats profile={profile} />
@@ -209,6 +211,36 @@ function ChangePassword() {
           Change password
         </Button>
       </form>
+    </section>
+  );
+}
+
+/** Ends every other session of this account, for a device left signed in somewhere else. */
+function OtherDevices() {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+
+  async function signOut() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { signedOut } = await api<{ signedOut: number }>('/auth/me/sign-out-others', { method: 'POST' });
+      setMessage({ tone: 'success', text: signedOut === 0 ? 'No other device was signed in.' : `Signed out of ${signedOut} other ${signedOut === 1 ? 'device' : 'devices'}.` });
+    } catch (err) {
+      setMessage({ tone: 'error', text: err instanceof ApiError ? err.message : 'Could not sign out the other devices.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card card-pad stack" aria-labelledby="devices-title">
+      <h2 id="devices-title">Other devices</h2>
+      <p className="muted">Left yourself signed in on a lab computer or a friend's phone? This signs out everywhere except here.</p>
+      {message && <Alert tone={message.tone}>{message.text}</Alert>}
+      <Button type="button" variant="secondary" onClick={signOut} loading={busy} style={{ alignSelf: 'flex-start' }}>
+        Sign out other devices
+      </Button>
     </section>
   );
 }

@@ -107,6 +107,12 @@ accountsRouter.post('/me/password', requireAuth, passwordChangeLimiter, validate
   res.json({ message: 'Your password has been changed. Every other device has been signed out.' });
 });
 
+// Ends every session of this account except the one asking, for a device left signed in elsewhere.
+accountsRouter.post('/me/sign-out-others', requireAuth, async (req, res) => {
+  const signedOut = await accounts.signOutOtherDevices(req.user!, req.sessionId!);
+  res.json({ signedOut });
+});
+
 accountsRouter.post('/forgot-password', authEmailLimiter, validateBody(emailOnlySchema), async (req, res) => {
   await accounts.forgotPassword(req.body.email);
   res.json({ message: 'If an account exists for that email, a password reset link is on its way.' });

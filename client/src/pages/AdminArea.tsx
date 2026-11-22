@@ -2,10 +2,45 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api, ApiError } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { AdminAudit } from '../components/AdminAudit';
 import { OfferQueue, RemovedProjects, RoleRequestQueue, UserAccess } from '../components/AdminModeration';
 import { ReportQueue } from '../components/ReportQueue';
 import { ReviewQueue } from '../components/ReviewQueue';
 import { useRevealChildren } from '../motion';
+
+const WAITING: Array<{ key: 'submissions' | 'revisions' | 'reports' | 'offers' | 'roleRequests'; label: string; anchor: string }> = [
+  { key: 'submissions', label: 'New projects to review', anchor: '#queue-title' },
+  { key: 'revisions', label: 'Changes to review', anchor: '#queue-title' },
+  { key: 'reports', label: 'Open reports', anchor: '#reports-title' },
+  { key: 'offers', label: 'Paid offers to review', anchor: '#offers-title' },
+  { key: 'roleRequests', label: 'Role requests', anchor: '#roles-title' },
+];
+
+/** What waits in each queue, so an Admin sees at a glance where to start. Each tile jumps to its queue. */
+function WaitingCounts() {
+  const [counts, setCounts] = useState<Record<(typeof WAITING)[number]['key'], number> | null>(null);
+  useEffect(() => {
+    api<Record<(typeof WAITING)[number]['key'], number>>('/admin/overview')
+      .then(setCounts)
+      .catch(() => setCounts(null));
+  }, []);
+  if (!counts) return null;
+  return (
+    <section aria-labelledby="waiting-title" className="stack">
+      <h2 id="waiting-title">Waiting for you</h2>
+      <ul className="stat-grid">
+        {WAITING.map((w) => (
+          <li key={w.key}>
+            <a href={w.anchor} className={`stat-tile waiting-tile${counts[w.key] > 0 ? ' has-waiting' : ''}`}>
+              <span className="stat-value">{counts[w.key]}</span>
+              <span className="stat-label">{w.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 /**
  * Always asks the server, even when the UI thinks the user is not an Admin.
@@ -68,6 +103,8 @@ export function AdminArea() {
         </section>
       )}
 
+      {result?.ok && <WaitingCounts />}
+
       {result?.ok && <ReviewQueue />}
 
       {result?.ok && <ReportQueue />}
@@ -76,6 +113,7 @@ export function AdminArea() {
       {result?.ok && <RoleRequestQueue />}
       {result?.ok && <RemovedProjects />}
       {result?.ok && <UserAccess />}
+      {result?.ok && <AdminAudit />}
     </main>
   );
 }
