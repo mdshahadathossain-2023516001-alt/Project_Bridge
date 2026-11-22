@@ -1,0 +1,60 @@
+# Step 10 (NFR-M3): GitHub runs the same checks the pusher runs by hand (docs/team-workflow.md), on
+# every push and pull request, and shows a green tick or a red cross next to the commit.
+name: Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck-and-build:
+    name: Typecheck and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck the server
+        run: npx tsc --noEmit -p server/tsconfig.json
+      - name: Typecheck and build the client
+        run: npm run build -w client
+
+  tests:
+    name: Test suite
+    needs: typecheck-and-build
+    runs-on: ubuntu-latest
+    # The suite runs against the remote Supabase test schema, which takes about 40 minutes.
+    timeout-minutes: 75
+    # One run at a time per repository: runs share one test schema and would empty each other's
+    # tables. A newer waiting run replaces an older waiting one; a running one is never cut off.
+    concurrency:
+      group: test-schema-${{ github.repository }}
+      cancel-in-progress: false
+    env:
+      # Repository secret holding the test schema's connection string (Settings → Secrets and
+      # variables → Actions). Never the shared public schema: the test setup refuses anything else.
+      TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+    steps:
+      - name: Explain a missing database secret
+        if: env.TEST_DATABASE_URL == ''
+        run: echo "::warning::TEST_DATABASE_URL is not set for this repository, so the test suite was skipped. Add it under Settings → Secrets and variables → Actions."
+      - uses: actions/checkout@v4
+        if: env.TEST_DATABASE_URL != ''
+      - uses: actions/setup-node@v4
+        if: env.TEST_DATABASE_URL != ''
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: env.TEST_DATABASE_URL != ''
+      - name: Run the test suite
+        if: env.TEST_DATABASE_URL != ''
+        run: npm test
