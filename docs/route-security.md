@@ -22,6 +22,7 @@ Gates: **Public** needs no sign-in. **requireAuth** needs any signed-in account 
 | POST | `/api/auth/me/cover` | requirePermission(edit) | Own account only | profile, security, views |
 | DELETE | `/api/auth/me/cover` | requirePermission(edit) | Own account only | profile, security, views |
 | POST | `/api/auth/me/password` | requireAuth | Own account only | profile, security, views |
+| POST | `/api/auth/me/sign-out-others` | requireAuth | Own account only | profile, security, views |
 | POST | `/api/auth/forgot-password` | Public | None: public, rate limited | accounts, hardening |
 | POST | `/api/auth/reset-password` | Public | None: public, rate limited | accounts, hardening |
 
@@ -124,6 +125,7 @@ Gates: **Public** needs no sign-in. **requireAuth** needs any signed-in account 
 | Method | Route | Permission | Record-level check | Tests |
 |---|---|---|---|---|
 | GET | `/api/admin/ping` | requireRole(ADMIN) | Record must be in the expected state, else 404 | permissions, reports, publish |
+| GET | `/api/admin/overview` | requireRole(ADMIN) + requirePermission(review) | Record must be in the expected state, else 404 | permissions, moderation |
 | GET | `/api/admin/reviews` | requireRole(ADMIN) + requirePermission(review) | Record must be in the expected state, else 404 | permissions, reports, publish |
 | POST | `/api/admin/reviews/projects/:id/approve` | requireRole(ADMIN) + requirePermission(review) | Record must be in the expected state, else 404 | permissions, reports, publish |
 | POST | `/api/admin/reviews/projects/:id/request-changes` | requireRole(ADMIN) + requirePermission(review) | Record must be in the expected state, else 404 | permissions, reports, publish |
@@ -141,6 +143,7 @@ Gates: **Public** needs no sign-in. **requireAuth** needs any signed-in account 
 | POST | `/api/admin/projects/:id/remove` | requireRole(ADMIN) + requirePermission(removeProject) | Confirmed report about that project | permissions, moderation |
 | POST | `/api/admin/projects/:id/re-review` | requireRole(ADMIN) + requirePermission(removeProject) | Record must be in the expected state, else 404 | permissions, moderation |
 | GET | `/api/admin/users` | requireRole(ADMIN) + requirePermission(controlAccess) | Record must be in the expected state, else 404 | permissions, moderation |
+| GET | `/api/admin/audit` | requireRole(ADMIN) + requirePermission(controlAccess) | Record must be in the expected state, else 404 | permissions, moderation |
 | GET | `/api/admin/users/:id/audit` | requireRole(ADMIN) + requirePermission(controlAccess) | Record must be in the expected state, else 404 | permissions, moderation |
 | POST | `/api/admin/users/:id/status` | requireRole(ADMIN) + requirePermission(controlAccess) | Professional target, not self, allowed transition | permissions, moderation |
 | GET | `/api/admin/role-requests` | requireRole(ADMIN) + requirePermission(changeRole) | Record must be in the expected state, else 404 | permissions, moderation |
@@ -153,7 +156,7 @@ Gates: **Public** needs no sign-in. **requireAuth** needs any signed-in account 
 |---|---|---|---|---|
 | GET | `/p/:id` | Public | Published only; Guest card fields, HTML-escaped | sharing |
 
-92 routes in all.
+95 routes in all.
 
 ## Checked and left as they are
 

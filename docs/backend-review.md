@@ -31,7 +31,7 @@ The two paging bugs were fixed with step 7 on 22 Nov; the review queue now signs
 |---|------|-----|-----------|
 | M1 | Content policy page and report categories with a copyright option | **Done 22 Nov**, migration applied to the shared database | 6 |
 | M2 | Page limits on every admin list, and "Load more" on the screens | **Done 22 Nov** | 7 |
-| M3 | Tests on every push (GitHub Actions) | NFR-M3; also shows evidence of testing at the defence | 10 |
+| M3 | Tests on every push (GitHub Actions) | **Built 22 Nov**; needs the secret per repository | 10 |
 | M4 | Change password while signed in | **Done 22 Nov:** `POST /api/auth/me/password` and a form on the account page | New, below |
 | M5 | Clean shutdown and a health check that touches the database | **Done 22 Nov:** `/api/health` answers 503 when the database does not reply within 5 s; SIGTERM and SIGINT finish open requests (up to 10 s), stop the timers and close the database before exiting | New, below |
 | M6 | One source for the Google button | **Done 22 Nov** | 9 |
@@ -41,15 +41,15 @@ The two paging bugs were fixed with step 7 on 22 Nov; the review queue now signs
 | # | Work | Why |
 |---|------|-----|
 | S1 | Reuse screenshot links until they expire (step 8) | **Done 22 Nov** |
-| S2 | "Sign out other devices" on the account page | Users can end a session left open elsewhere; one `deleteMany` |
-| S3 | Delete my account | Expected for personal data; keep audit rows, remove or anonymise the rest |
-| S4 | Admin overview counts | One request returning how many submissions, revisions, reports, offers and role requests are waiting; badges on the Admin tabs |
-| S5 | Audit log screen for Admins with filters (action, actor, date) | Today only per user and capped at 50; strong evidence for the security story |
-| S6 | Short request log in production (method, path, status, time, no bodies) | Makes the load test (step 12) and demo problems explainable |
+| S2 | "Sign out other devices" on the account page | **Done 22 Nov:** `POST /api/auth/me/sign-out-others` and a button on the account page |
+| S3 | Delete my account | Waiting for a team decision: keep a deleted user's published projects under "Deleted user", or remove them |
+| S4 | Admin overview counts | **Done 22 Nov:** `GET /api/admin/overview` and "Waiting for you" tiles on the Admin page |
+| S5 | Audit log screen for Admins with filters (action, person, date) | **Done 22 Nov:** `GET /api/admin/audit`, Admins only, names but never emails, paged |
+| S6 | Short request log in production (method, path, status, time, no bodies) | **Done 22 Nov:** `server/src/middleware/requestLog.ts`, on in production, `REQUEST_LOG=true` to see it locally |
 
 ### Later, only if time is left
 
-Email for key decisions (role approved, report closed), precomputed like and comment counts for the "most liked" order, and full-text search.
+Email for key decisions (role approved, report closed). Precomputed like and comment counts and search inside descriptions were **done on 22 Nov**: counts are stored on the project and corrected hourly; search matches every word in the title, tags and the description text the viewer may see.
 
 ## 4. Plans for the remaining steps
 

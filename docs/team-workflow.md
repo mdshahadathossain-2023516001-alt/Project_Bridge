@@ -28,6 +28,21 @@ If something turns out broken after a pull, tell the person who pushed it. They 
 
 If you could not finish a step (the suite was cut short, the database was down), say so in that message, so nobody relies on a check that did not happen.
 
+## GitHub runs the checks too (step 10)
+
+`.github/workflows/ci.yml` makes GitHub run the same checks on its own computers for **every push and pull request**: both typechecks, the client build, then the full test suite. The result shows next to each commit on GitHub: a green tick when everything passed, a red cross with the failing test when not. A teammate can see the tick before pulling instead of taking it on trust, and nobody re-tests after pulling.
+
+- It runs in each repository that has the workflow file, once that repository has the secret below. Pushing to your own copy runs it there.
+- **One-time setup per repository (the owner):** add the test schema's connection string as a secret named `TEST_DATABASE_URL` under **Settings → Secrets and variables → Actions**. From a terminal in the project folder, this copies it from your own `server/.env` without showing it:
+  ```bash
+  grep '^TEST_DATABASE_URL=' server/.env | cut -d= -f2- | tr -d '"' | gh secret set TEST_DATABASE_URL --repo <owner>/<repo>
+  ```
+  Without the secret, the typechecks and build still run and the test step is skipped with a warning.
+- A run takes about 40 minutes, because the tests use the remote Supabase test schema. Only one run per repository goes at a time; a newer push waits for the running one.
+- Private repositories on a free GitHub account include about 2000 Actions minutes a month, roughly 45 full runs; public repositories have no limit. Pushing several commits at once uses one run.
+- Repositories that share one test schema can disturb each other's runs. Give each repository its own test schema (see "Personal schemas") when two of them run often.
+- If GitHub shows a red cross, the person who pushed fixes it, as with any other problem after a pull.
+
 ## After you pull (the puller's checklist)
 
 1. `git pull` from the link you were given.

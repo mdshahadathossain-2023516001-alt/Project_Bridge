@@ -6,6 +6,8 @@ Owners follow the team roles: Shezad (backend), Riyad (frontend), Rakibul (test/
 
 ## Where things stand
 
+Last full check (22 Nov, before pushing): both typechecks, the client build, and the full suite: **31 files, 1263 tests passed**.
+
 | Area | State on 22 Nov |
 |------|-----------------|
 | Profile cover fix | Done on branch `fix/db-stall`: empty cover is a drafting grid labelled "No cover photo", button readable in both themes. The MacBook's `fix/profile-cover` branch was never pushed; drop it. |
@@ -16,7 +18,7 @@ Owners follow the team roles: Shezad (backend), Riyad (frontend), Rakibul (test/
 | Admin list paging | Done (step 7, 22 Nov): every Admin list pages 20 at a time through `server/src/lib/paging.ts`, and every Admin screen has "Load more" (`client/src/lib/usePagedList.ts`). This also fixed the report queue and user list, which showed only their first page. |
 | Screenshot links | Done (step 8, 22 Nov): `SignedUrlCache` in `server/src/lib/storage.ts` reuses each link while more than half its 15 minutes remain. A project page with 3 screenshots went from 1.8 s to about 0.6 s on repeat views. |
 | Google button | Done (step 9, 22 Nov): `GOOGLE_CLIENT_ID` in `server/.env` is the only setting; the button reads it from `GET /api/auth/config`, and `VITE_GOOGLE_CLIENT_ID` is gone. |
-| CI (NFR-M3) | Missing. No `.github/workflows`. |
+| CI (NFR-M3) | Built (step 10, 22 Nov): `.github/workflows/ci.yml` runs both typechecks, the client build and the full suite on every push and pull request. Needs the `TEST_DATABASE_URL` secret in each repository before the tests run. |
 | Final docs | Missing: deployment guide, backup steps, load test, accessibility and usability records. |
 
 ## Plan to 7 Dec: pass the gate
@@ -39,7 +41,7 @@ Step 4's migration adds `User.emailVerifiedAt` (backfilled for every existing ac
 | 7 | Page limits on the remaining admin lists | Shezad | **Done 22 Nov.** Review queue (submissions and changes paged separately), offers, removed projects, role requests and account history load 20 at a time; `tests/adminPaging.test.ts` covers every list |
 | 8 | Reuse screenshot links | Shezad | **Done 22 Nov.** Links reused while over half their lifetime remains (the gallery loads lazily), dropped when a file is removed; `tests/signedUrlCache.test.ts` |
 | 9 | One source for the Google button | Riyad | **Done 22 Nov.** The button shows exactly when the server accepts Google sign-ins |
-| 10 | CI on every push (NFR-M3) | Rakibul | GitHub Action runs install, both typechecks and the test suite against a test database secret; badge in README; master protected so a red run blocks merging |
+| 10 | CI on every push (NFR-M3) | Rakibul | **Built 22 Nov.** Workflow in place; each repository owner adds the `TEST_DATABASE_URL` secret once (see `docs/team-workflow.md`) |
 | 11 | Full UI pass | Riyad + Rakibul | Every page checked as Guest, Uploader, Professional, Admin and banned, in light and dark, at 375 px; findings fixed or listed in `docs/ui-redesign/AUDIT.md` |
 
 **27 Dec: feature freeze.** After this, only bug fixes.
