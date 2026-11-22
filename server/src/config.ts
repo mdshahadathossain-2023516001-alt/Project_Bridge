@@ -22,6 +22,8 @@ export const config = {
   /** Set only by an explicit NODE_ENV=development, so a deployment missing NODE_ENV gets no dev allowances. */
   isExplicitDev: process.env.NODE_ENV === 'development',
   trustProxy: trustProxy(process.env.TRUST_PROXY),
+  /** One log line per request (S6). On in production unless REQUEST_LOG=false; elsewhere only with REQUEST_LOG=true. */
+  requestLog: process.env.REQUEST_LOG ? process.env.REQUEST_LOG === 'true' : nodeEnv === 'production',
   port: int('PORT', 4000),
   appUrl: (process.env.APP_URL ?? 'http://localhost:5173').replace(/\/$/, ''),
   bcryptRounds: int('BCRYPT_ROUNDS', 12),

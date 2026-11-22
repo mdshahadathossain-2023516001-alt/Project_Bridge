@@ -5,6 +5,7 @@ import { config } from './config.js';
 import { errorHandler, HttpError } from './lib/errors.js';
 import { databaseReachable } from './lib/prisma.js';
 import { checkOrigin, requireHttps } from './middleware/security.js';
+import { requestLog } from './middleware/requestLog.js';
 import { loadSession } from './middleware/session.js';
 import { accountsRouter } from './modules/accounts/routes.js';
 import { adminRouter } from './modules/admin/routes.js';
@@ -22,6 +23,7 @@ export function createApp() {
   const app = express();
   app.set('trust proxy', config.trustProxy);
   app.disable('x-powered-by');
+  if (config.requestLog) app.use(requestLog());
   app.use(requireHttps);
   app.use(
     helmet({
