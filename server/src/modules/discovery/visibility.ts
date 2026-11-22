@@ -82,20 +82,14 @@ export interface ProjectCard {
   isSynthetic: boolean;
 }
 
-/** Counted inside the card query itself, so a page of cards costs one query, not one per card. */
-export const ENGAGEMENT_COUNTS = { _count: { select: { likes: true, comments: true } } } as const;
-type Counts = { _count?: { likes: number; comments: number } };
-
-/** What to load with each card for this tier: always the owner's name, counts only where shown. */
-export function cardInclude(tier: ViewerTier) {
-  return { owner: { select: { name: true } }, ...(FIELDS_BY_TIER[tier].engagement ? ENGAGEMENT_COUNTS : {}) };
-}
+/** What to load with each card: the owner's name. Like and comment counts are stored on the project. */
+export const CARD_INCLUDE = { owner: { select: { name: true } } } as const;
 
 /**
  * Builds the card for one viewer. Restricted fields are left out of the response
  * instead of being hidden in the browser (NFR-S2).
  */
-export function toCard(project: Project & { owner: Pick<User, 'name'> } & Counts, tier: ViewerTier): ProjectCard {
+export function toCard(project: Project & { owner: Pick<User, 'name'> }, tier: ViewerTier): ProjectCard {
   const rules = FIELDS_BY_TIER[tier];
   const card: ProjectCard = {
     id: project.id,
@@ -109,9 +103,9 @@ export function toCard(project: Project & { owner: Pick<User, 'name'> } & Counts
   const overview = limitText(project.overview, rules.overviewLimit);
   if (overview !== undefined) card.overview = overview;
   if (rules.team) card.owner = { name: project.owner.name };
-  if (rules.engagement && project._count) {
-    card.likeCount = project._count.likes;
-    card.commentCount = project._count.comments;
+  if (rules.engagement) {
+    card.likeCount = project.likeCount;
+    card.commentCount = project.commentCount;
   }
   return card;
 }
@@ -136,7 +130,7 @@ export interface ProjectDetail extends ProjectCard {
   // Contribution/hiring information (Section 4.2, Professional) attaches here once it exists.
 }
 
-export type DetailSource = Project & Counts & {
+export type DetailSource = Project & {
   owner: Pick<User, 'name'>;
   members: Array<{ role: string; status: string; user: Pick<User, 'name'> }>;
   milestones: Milestone[];
@@ -156,6 +150,11 @@ export function toDetail(
 ): ProjectDetail {
   const rules = FIELDS_BY_TIER[tier];
   const detail: ProjectDetail = toCard(project, tier);
+  // Counts belong with the likes and comments themselves: the owner's preview of a revision has neither.
+  if (!engagement) {
+    delete detail.likeCount;
+    delete detail.commentCount;
+  }
   if (rules.problem) detail.problem = project.problem;
   if (showsDemo(project, tier)) {
     detail.demoUrl = project.demoUrl;

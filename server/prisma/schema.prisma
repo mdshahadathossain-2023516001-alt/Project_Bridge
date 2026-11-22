@@ -190,6 +190,10 @@ model Project {
   progress        ProgressEntry[]
   milestones      Milestone[]
   media           ProjectMedia[]
+  /// Kept in step with ProjectLike and Comment by engagement/service.ts, in the same transaction, and
+  /// corrected hourly by lib/cleanup.ts, so cards and the "most liked" order need no recount.
+  likeCount       Int               @default(0)
+  commentCount    Int               @default(0)
   likes           ProjectLike[]
   comments        Comment[]
   contactRequests ContactRequest[]

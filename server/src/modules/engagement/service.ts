@@ -1,4 +1,4 @@
-import type { Comment, User } from '@prisma/client';
+import type { Comment, Prisma, User } from '@prisma/client';
 import type { AuthUser } from '../../domain.js';
 import { HttpError } from '../../lib/errors.js';
 import { prisma, TX_OPTIONS } from '../../lib/prisma.js';
@@ -30,26 +30,43 @@ export function toCommentView(c: CommentSource, viewerId: string) {
   };
 }
 
-const likeCount = (projectId: string) => prisma.projectLike.count({ where: { projectId } });
+/**
+ * Moves a project's stored like or comment count by `by`, in the caller's transaction. Plain SQL,
+ * so the project's updatedAt (shown as its last change) is not touched by someone else's like.
+ */
+async function bump(tx: Prisma.TransactionClient, projectId: string, column: 'likeCount' | 'commentCount', by: number): Promise<number> {
+  const [row] =
+    column === 'likeCount'
+      ? await tx.$queryRaw<Array<{ n: number }>>`UPDATE "Project" SET "likeCount" = GREATEST("likeCount" + ${by}, 0) WHERE "id" = ${projectId} RETURNING "likeCount" AS n`
+      : await tx.$queryRaw<Array<{ n: number }>>`UPDATE "Project" SET "commentCount" = GREATEST("commentCount" + ${by}, 0) WHERE "id" = ${projectId} RETURNING "commentCount" AS n`;
+  return row?.n ?? 0;
+}
 
 /** Idempotent: liking twice still counts once, because (project, user) is the primary key. */
 export async function like(user: AuthUser, projectId: string) {
   await publishedProject(projectId);
-  await prisma.projectLike.createMany({ data: [{ projectId, userId: user.id }], skipDuplicates: true });
-  return { liked: true, likeCount: await likeCount(projectId) };
+  const likeCount = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.projectLike.createMany({ data: [{ projectId, userId: user.id }], skipDuplicates: true });
+    return bump(tx, projectId, 'likeCount', count);
+  }, TX_OPTIONS);
+  return { liked: true, likeCount };
 }
 
 /** Idempotent: unliking a project you never liked is not an error. */
 export async function unlike(user: AuthUser, projectId: string) {
   await publishedProject(projectId);
-  await prisma.projectLike.deleteMany({ where: { projectId, userId: user.id } });
-  return { liked: false, likeCount: await likeCount(projectId) };
+  const likeCount = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.projectLike.deleteMany({ where: { projectId, userId: user.id } });
+    return bump(tx, projectId, 'likeCount', -count);
+  }, TX_OPTIONS);
+  return { liked: false, likeCount };
 }
 
 export async function addComment(user: AuthUser, projectId: string, body: string) {
   const project = await publishedProject(projectId);
   const comment = await prisma.$transaction(async (tx) => {
     const created = await tx.comment.create({ data: { projectId, authorId: user.id, body }, include: { author: { select: { id: true, name: true } } } });
+    await bump(tx, projectId, 'commentCount', 1);
     if (project.ownerId !== user.id) {
       await notify(
         { recipientId: project.ownerId, eventType: 'PROJECT_COMMENTED', message: `${user.name} commented on "${project.title}".`, targetType: 'Project', targetId: projectId },
@@ -76,5 +93,8 @@ export async function editComment(user: AuthUser, projectId: string, commentId: 
 
 export async function deleteComment(user: AuthUser, projectId: string, commentId: string): Promise<void> {
   await ownComment(user, projectId, commentId);
-  await prisma.comment.delete({ where: { id: commentId } });
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.comment.deleteMany({ where: { id: commentId } });
+    await bump(tx, projectId, 'commentCount', -count);
+  }, TX_OPTIONS);
 }

@@ -115,14 +115,14 @@ export function FilterSidebar({ q, tags, onSearch, suggestions = false }: Props)
 
       <div className="filters-group">
         <label htmlFor="search-q" className="filters-label">
-          Project name
+          Search
         </label>
         <div className="suggest-wrap" ref={box}>
           <input
             id="search-q"
             className="input"
             type="search"
-            placeholder="Search by name…"
+            placeholder="e.g. solar pump"
             value={text}
             maxLength={100}
             autoComplete="off"

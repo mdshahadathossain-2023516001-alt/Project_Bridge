@@ -10,8 +10,9 @@ import { toOfferView, VISIBLE_OFFER } from '../offers/service.js';
 import { signScreenshots } from '../projects/media.js';
 import { shareInfo, socialShareLinks } from '../sharing/service.js';
 import { admitGuestToProject, getGuestSession, guestCardLimit, guestFeedPage, guestLimitReached } from './guestLimit.js';
+import { matchingProjectIds } from './textSearch.js';
 import { COMMENTS_SHOWN, toCommentView, type CommentSource } from '../engagement/service.js';
-import { cardInclude, ELIGIBLE, ENGAGEMENT_COUNTS, FIELDS_BY_TIER, NEWEST_FIRST, showsDemo, toCard, toDetail, viewerTier } from './visibility.js';
+import { CARD_INCLUDE, ELIGIBLE, FIELDS_BY_TIER, NEWEST_FIRST, showsDemo, toCard, toDetail, viewerTier } from './visibility.js';
 
 /** FR05–FR07: the public, role-aware side of projects. */
 export const discoveryRouter = Router();
@@ -44,13 +45,10 @@ discoveryRouter.get('/feed', async (req, res) => {
       SELECT p."id"
       FROM "Project" p
       WHERE p."status" = 'PUBLISHED'
-      ORDER BY (
-        (SELECT COUNT(*) FROM "ProjectLike" l WHERE l."projectId" = p."id") +
-        (SELECT COUNT(*) FROM "Comment" c WHERE c."projectId" = p."id")
-      ) DESC, p."publishedAt" DESC NULLS LAST, p."id" DESC
+      ORDER BY (p."likeCount" + p."commentCount") DESC, p."publishedAt" DESC NULLS LAST, p."id" DESC
       OFFSET ${offset} LIMIT ${pageSize + 1}`;
     const ids = ranked.slice(0, pageSize).map((r) => r.id);
-    const found = await prisma.project.findMany({ where: { ...ELIGIBLE, id: { in: ids } }, include: cardInclude(tier) });
+    const found = await prisma.project.findMany({ where: { ...ELIGIBLE, id: { in: ids } }, include: CARD_INCLUDE });
     const byId = new Map(found.map((p) => [p.id, p]));
     const items = ids.flatMap((id) => (byId.has(id) ? [toCard(byId.get(id)!, tier)] : []));
     res.json({ tier, page, pageSize, items, hasMore: ranked.length > pageSize });
@@ -60,7 +58,7 @@ discoveryRouter.get('/feed', async (req, res) => {
   const rows = await prisma.project.findMany({
     where: ELIGIBLE,
     orderBy: sort === 'recent' ? [{ updatedAt: 'desc' }, { id: 'desc' }] : NEWEST_FIRST,
-    include: cardInclude(tier),
+    include: CARD_INCLUDE,
     skip: offset,
     take: pageSize + 1,
   });
@@ -83,7 +81,8 @@ const searchQuery = z.object({
 });
 
 /**
- * FR06: case-insensitive name match combined with ALL selected tags, keeping the viewer's limits.
+ * FR06: every word of the search in the title, tags or the description text the viewer may see
+ * (textSearch.ts), combined with ALL selected tags, keeping the viewer's limits.
  * Guests may search too: they see Guest cards and what they find draws on their 20-project budget.
  */
 discoveryRouter.get('/search', async (req, res) => {
@@ -93,9 +92,11 @@ discoveryRouter.get('/search', async (req, res) => {
   const pageSize = config.feedPageSize;
   const tier = viewerTier(req.user);
 
+  // Under AND, so the guest budget's own `id` condition (guestLimit.ts) adds to it instead of replacing it.
+  const matches: Prisma.ProjectWhereInput = q ? { AND: [{ id: { in: await matchingProjectIds(q, tier) } }] } : {};
   const where: Prisma.ProjectWhereInput = {
     ...ELIGIBLE,
-    ...(q ? { title: { contains: q, mode: 'insensitive' } } : {}),
+    ...matches,
     ...(tags.length ? { tags: { hasEvery: tags } } : {}),
   };
   // Remember what signed-in people look for; failing to log must never fail the search.
@@ -107,7 +108,7 @@ discoveryRouter.get('/search', async (req, res) => {
     const offset = (page - 1) * pageSize;
     const limit = guestCardLimit();
     if (offset >= limit) throw guestLimitReached();
-    const filter: Prisma.ProjectWhereInput = { ...(q ? { title: { contains: q, mode: 'insensitive' } } : {}), ...(tags.length ? { tags: { hasEvery: tags } } : {}) };
+    const filter: Prisma.ProjectWhereInput = { ...matches, ...(tags.length ? { tags: { hasEvery: tags } } : {}) };
     const guest = await getGuestSession(req, res);
     const [found, total] = await Promise.all([guestFeedPage(guest.id, offset, pageSize, filter), prisma.project.count({ where })]);
     res.json({
@@ -127,7 +128,7 @@ discoveryRouter.get('/search', async (req, res) => {
     prisma.project.findMany({
       where,
       orderBy: NEWEST_FIRST,
-      include: cardInclude(tier),
+      include: CARD_INCLUDE,
       skip: (page - 1) * pageSize,
       take: pageSize + 1,
     }),
@@ -236,7 +237,6 @@ discoveryRouter.get('/:id', async (req, res) => {
       // Likes and comments come with the project, not as extra round trips to the database.
       ...(FIELDS_BY_TIER[tier].engagement
         ? {
-            ...ENGAGEMENT_COUNTS,
             likes: { where: { userId: req.user!.id }, select: { userId: true } },
             comments: { orderBy: [{ createdAt: 'desc' as const }, { id: 'desc' as const }], take: COMMENTS_SHOWN, include: { author: { select: { id: true, name: true } } } },
           }

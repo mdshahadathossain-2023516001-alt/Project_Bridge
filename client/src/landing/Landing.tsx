@@ -57,7 +57,7 @@ const tower = (x: number) => ({
 
 const STEPS = [
   { n: '01', label: 'Post', title: 'Post your project', text: 'A student team writes up the idea, the problem and the solution, adds screenshots, and submits it. An Admin reviews it before anything goes public.' },
-  { n: '02', label: 'Find', title: 'Get discovered', text: 'Published projects appear on Explore. Professionals search by name and filter by tags to find work in their field.' },
+  { n: '02', label: 'Find', title: 'Get discovered', text: 'Published projects appear on Explore. Professionals search titles and descriptions and filter by tags to find work in their field.' },
   { n: '03', label: 'Connect', title: 'Connect', text: 'A professional sends a contact request. When the team accepts, a private conversation opens. Email addresses are never shown.' },
   { n: '04', label: 'Collaborate', title: 'Collaborate', text: 'Feedback in comments, messages in private, and paid offers for the work a project needs. The tracker shows how far it has come.' },
 ];
