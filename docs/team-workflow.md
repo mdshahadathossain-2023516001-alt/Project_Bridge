@@ -121,10 +121,11 @@ GitHub has no "ask to pull, owner approves" button. Instead the owner invites ea
 
 Personal GitHub repositories have no read-only level, so a collaborator can also push to your copy. Under this agreement nobody pushes to someone else's copy; each person pushes only to their own.
 
-| Copy | Invited | Status |
-|------|---------|--------|
-| Shezad's `Project_Bridge_Private` | NiyamulGoni | Invited 22 Nov, waiting to accept |
-| | The other two teammates | Not yet: usernames or emails needed |
+| Copy | Teammate | Status |
+|------|----------|--------|
+| Shezad's `Project_Bridge_Private` | Rakibul (`rakeebul`) | Collaborator, can pull |
+| | Niyamul (`NiyamulGoni`) | Invited again 5 Dec (the 21 Nov invite expired), waiting to accept |
+| | Shahadat (`mdshahadathossain-2023516001-alt`) | Invited 5 Dec, waiting to accept |
 
 Pull from a private copy the same way as before; GitHub asks you to sign in the first time (`gh auth login` makes that a one-time step):
 
