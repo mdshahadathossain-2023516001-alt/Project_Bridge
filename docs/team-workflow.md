@@ -124,8 +124,8 @@ Personal GitHub repositories have no read-only level, so a collaborator can also
 | Copy | Teammate | Status |
 |------|----------|--------|
 | Shezad's `Project_Bridge_Private` | Rakibul (`rakeebul`) | Collaborator, can pull |
-| | Niyamul (`NiyamulGoni`) | Invited again 5 Dec (the 21 Nov invite expired), waiting to accept |
-| | Shahadat (`mdshahadathossain-2023516001-alt`) | Invited 5 Dec, waiting to accept |
+| | Niyamul (`NiyamulGoni`) | Invited again 6 Dec (earlier invites not accepted), waiting to accept |
+| | Shahadat (`mdshahadathossain-2023516001-alt`) | Collaborator, can pull |
 
 Pull from a private copy the same way as before; GitHub asks you to sign in the first time (`gh auth login` makes that a one-time step):
 
