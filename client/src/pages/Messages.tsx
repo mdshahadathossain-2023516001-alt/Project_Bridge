@@ -4,10 +4,12 @@ import { api, ApiError, type ChatMessage, type ConversationSummary } from '../ap
 import { useAuth } from '../auth/AuthContext';
 import { Alert } from '../components/Alert';
 import { Avatar } from '../components/Avatar';
+import { LoadMore } from '../components/LoadMore';
 import { ReportButton } from '../components/ReportButton';
 import { Skeleton, SkeletonList } from '../components/ui/Skeleton';
 import { DURATION, EASE, prefersReducedMotion } from '../motion';
 import { gsap, useGSAP } from '../lib/gsap';
+import { usePagedList } from '../lib/usePagedList';
 
 const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
 
@@ -15,15 +17,15 @@ const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ?
 export function Messages() {
   const { id } = useParams();
   const { user } = useAuth();
-  const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
-  const [error, setError] = useState('');
+  const { items: conversations, hasMore, loadingMore, loadMore, refresh, error } = usePagedList<ConversationSummary>('/messaging/conversations');
 
-  const loadList = useCallback(() => {
-    api<{ items: ConversationSummary[] }>('/messaging/conversations')
-      .then((res) => setConversations(res.items))
-      .catch((err) => setError(errorText(err, 'Could not load your conversations.')));
-  }, []);
-  useEffect(loadList, [loadList, id]);
+  // Opening another conversation refreshes the list; the hook itself loads it the first time.
+  const opened = useRef(id);
+  useEffect(() => {
+    if (opened.current === id) return;
+    opened.current = id;
+    void refresh();
+  }, [id, refresh]);
 
   return (
     <main className="page stack">
@@ -34,7 +36,7 @@ export function Messages() {
       {error && <Alert tone="error">{error}</Alert>}
       <div className="chat-layout">
         <nav className="card chat-list" aria-label="Conversations">
-          {conversations === null && (
+          {conversations === null && !error && (
             <div className="chat-empty">
               <SkeletonList rows={3} avatar label="Loading conversations…" />
             </div>
@@ -53,9 +55,10 @@ export function Messages() {
               </span>
             </Link>
           ))}
+          <LoadMore hasMore={hasMore} loading={loadingMore} onClick={loadMore} />
         </nav>
         {id ? (
-          <Thread key={id} id={id} canSend={user?.status === 'ACTIVE' && user.role !== 'ADMIN'} onSent={loadList} />
+          <Thread key={id} id={id} canSend={user?.status === 'ACTIVE' && user.role !== 'ADMIN'} onSent={refresh} />
         ) : (
           <section className="card chat-thread chat-placeholder">
             <p className="muted">Choose a conversation to read it.</p>

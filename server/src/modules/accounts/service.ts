@@ -10,7 +10,8 @@ import { prisma, TX_OPTIONS } from '../../lib/prisma.js';
 import { hashToken, randomToken } from '../../lib/tokens.js';
 
 // Compared against when the email is unknown, so response time does not reveal which accounts exist.
-const DUMMY_HASH = bcrypt.hashSync('projectbridge-dummy-password', 4);
+// It must cost the same as a real hash, or the quicker answer gives the unknown email away.
+const DUMMY_HASH = bcrypt.hashSync('projectbridge-dummy-password', config.bcryptRounds);
 
 function audit(action: string, targetId: string | null, actorId: string | null = targetId, reason?: string) {
   return writeAudit({ action, actorId, targetType: 'User', targetId, reason });

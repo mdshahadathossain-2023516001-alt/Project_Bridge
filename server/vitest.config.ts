@@ -19,6 +19,9 @@ export default defineConfig({
       BCRYPT_ROUNDS: '4',
       LOGIN_MAX_ATTEMPTS: '5',
       AUTH_RATE_LIMIT: '1000',
+      // Every test calls from one address, so these would trip; hardening.test.ts sets its own.
+      LOGIN_MAX_ATTEMPTS_PER_ADDRESS: '10000',
+      GUEST_RATE_LIMIT: '100000',
       GOOGLE_CLIENT_ID: 'test-client-id.apps.googleusercontent.com',
       // TEST ONLY, never use this key for real data. The bytes spell out what it is.
       ENCRYPTION_KEYS: `1:${Buffer.from('TEST-ONLY-KEY-never-use-for-real').toString('base64')}`,

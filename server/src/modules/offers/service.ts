@@ -55,13 +55,14 @@ export async function createOffer(user: AuthUser, input: z.infer<typeof createOf
 }
 
 /** The author's own offers, whatever their review state. */
-export async function listMyOffers(user: AuthUser) {
+export async function listMyOffers(user: AuthUser, page: number) {
   const rows = await prisma.paidOffer.findMany({
     where: { authorId: user.id },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     include: { project: { select: { id: true, title: true } } },
+    ...pageWindow(page),
   });
-  return { items: rows.map((o) => ({ ...toOfferView(o), reviewStatus: o.reviewStatus, reviewNote: o.reviewNote, project: o.project })) };
+  return toPage(rows, page, (o) => ({ ...toOfferView(o), reviewStatus: o.reviewStatus, reviewNote: o.reviewNote, project: o.project }));
 }
 
 /** Only the author closes an offer. A closed offer accepts no new contact requests. */

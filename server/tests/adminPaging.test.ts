@@ -1,6 +1,6 @@
 /**
- * Every Admin list loads at most one page (20 rows) at a time, with `hasMore` saying whether another
- * page follows, so the queues stay fast as data grows and every item stays reachable.
+ * Every Admin list, and each person's own lists, load at most one page (20 rows) at a time, with
+ * `hasMore` saying whether another page follows, so they stay fast as data grows and every item stays reachable.
  */
 import type { Agent } from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -143,5 +143,67 @@ describe('Admin lists load one page at a time', () => {
     for (const query of ['submissionsPage=0', 'revisionsPage=abc']) {
       expect((await agent.get(`/api/admin/reviews?${query}`)).status).toBe(400);
     }
+  });
+});
+
+describe('A person’s own lists load one page at a time', () => {
+  const people = async (role = 'UPLOADER') => {
+    const user = await createUser({ role });
+    return { user, agent: await signedInAgent(user.email) };
+  };
+
+  it('my projects, and only the published ones when asked', async () => {
+    const { user, agent } = await people();
+    const updatedAt = new Date();
+    await prisma.project.createMany({ data: Array.from({ length: TOTAL }, (_, i) => project(user.id, i, { status: 'PUBLISHED', updatedAt })) });
+    const ids = (await prisma.project.findMany({ select: { id: true } })).map((p) => p.id);
+    await expectPaged(agent, '/api/projects/mine', ids);
+
+    await prisma.project.createMany({ data: [project(user.id, 98, { status: 'DRAFT' }), project(user.id, 99, { status: 'DELETED' })] });
+    await expectPaged(agent, '/api/projects/mine?status=PUBLISHED', ids);
+    // Someone else's projects never appear, on any page.
+    expect((await (await people()).agent.get('/api/projects/mine')).body).toEqual({ page: 1, items: [], hasMore: false });
+  });
+
+  it('my paid offers', async () => {
+    const { user, agent } = await people('PROFESSIONAL');
+    const live = await createProject(user.id);
+    const createdAt = new Date();
+    await prisma.paidOffer.createMany({
+      data: Array.from({ length: TOTAL }, (_, i) => ({
+        projectId: live.id, authorId: user.id, title: `Offer ${i}`, skills: ['react'], type: 'FIXED', compensation: '100', currency: 'USD', applicationRoute: 'Send a message.', createdAt,
+      })),
+    });
+    const ids = (await prisma.paidOffer.findMany({ select: { id: true } })).map((o) => o.id);
+    await expectPaged(agent, '/api/offers/mine', ids);
+    expect((await (await people('PROFESSIONAL')).agent.get('/api/offers/mine')).body.items).toEqual([]);
+  });
+
+  it('conversations, by latest message, or by opening date while empty', async () => {
+    const { user, agent } = await people();
+    const other = await createUser();
+    const createdAt = new Date('2026-01-01T00:00:00Z');
+    const ids = Array.from({ length: TOTAL }, (_, i) => `conversation-${String(i).padStart(2, '0')}`);
+    await prisma.conversation.createMany({ data: ids.map((id) => ({ id, createdAt })) });
+    await prisma.conversationParticipant.createMany({ data: ids.flatMap((id) => [user.id, other.id].map((userId) => ({ conversationId: id, userId }))) });
+    await expectPaged(agent, '/api/messaging/conversations', ids);
+
+    // The one that was last comes first once it has the newest message; an old message moves nothing past it.
+    const say = (conversationId: string, at: string) => prisma.message.create({ data: { conversationId, senderId: other.id, body: 'x', createdAt: new Date(at) } });
+    await say(ids[0], '2026-03-01T00:00:00Z');
+    await say(ids[5], '2026-02-01T00:00:00Z');
+    await say(ids[5], '2026-02-02T00:00:00Z');
+    const first = (await agent.get('/api/messaging/conversations')).body.items.map((c: { id: string }) => c.id);
+    expect(first.slice(0, 3)).toEqual([ids[0], ids[5], ids[TOTAL - 1]]);
+
+    expect((await (await people()).agent.get('/api/messaging/conversations')).body.items).toEqual([]);
+  });
+
+  it('refuse a bad page number or status', async () => {
+    const { agent } = await people('PROFESSIONAL');
+    for (const url of ['/api/projects/mine', '/api/offers/mine', '/api/messaging/conversations']) {
+      for (const bad of ['0', 'abc', '1001']) expect((await agent.get(`${url}?page=${bad}`)).status).toBe(400);
+    }
+    expect((await agent.get('/api/projects/mine?status=DELETED')).status).toBe(400);
   });
 });

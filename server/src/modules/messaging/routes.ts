@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { HttpError } from '../../lib/errors.js';
+import { pageQuery, parseQuery } from '../../lib/paging.js';
 import { param } from '../../lib/params.js';
 import { requireAuth, requirePermission } from '../../middleware/auth.js';
 import { contactLimiter, messageLimiter } from '../../middleware/rateLimit.js';
@@ -37,7 +38,7 @@ messagingRouter.post('/requests/:id/withdraw', requireAuth, async (req, res) => 
 });
 
 messagingRouter.get('/conversations', requireAuth, async (req, res) => {
-  res.json(await conversations.listConversations(req.user!));
+  res.json(await conversations.listConversations(req.user!, parseQuery(pageQuery, req.query).page));
 });
 
 messagingRouter.get('/conversations/:id/messages', requireAuth, async (req, res) => {

@@ -241,6 +241,88 @@ describe('Origin check', () => {
   });
 });
 
+describe('request limit for visitors who are not signed in', () => {
+  const load = (env: Record<string, string> = {}) => loadApp({ ...TEST_ENV, GUEST_RATE_LIMIT: '3', ...env });
+  const refused = (res: request.Response) => {
+    expect(res.status).toBe(429);
+    expect(res.body.error.code).toBe('RATE_LIMITED');
+  };
+
+  it('refuses an address over the limit on every kind of path, before reading the body', async () => {
+    const app = await load();
+    for (let i = 0; i < 3; i += 1) expect((await request(app).get('/api/auth/config')).status).toBe(200);
+    refused(await request(app).get('/api/auth/config'));
+    refused(await request(app).get('/api/projects/feed'));
+    refused(await request(app).get('/api/health'));
+    refused(await request(app).get('/p/some-project'));
+    refused(await request(app).post('/api/auth/login').set('Content-Type', 'application/json').send('{not json'));
+  });
+
+  it('counts each address behind the trusted proxy by itself', async () => {
+    const app = await load();
+    const from = (ip: string) => request(app).get('/api/auth/config').set('X-Forwarded-For', ip);
+    for (let i = 0; i < 3; i += 1) await from('203.0.113.1');
+    refused(await from('203.0.113.1'));
+    expect((await from('203.0.113.2')).status).toBe(200);
+  });
+
+  it('does not believe an address sent by a caller that is not a trusted proxy', async () => {
+    const app = await load({ TRUST_PROXY: '10.0.0.1' });
+    for (let i = 0; i < 3; i += 1) await request(app).get('/api/auth/config').set('X-Forwarded-For', `203.0.113.${i}`);
+    refused(await request(app).get('/api/auth/config').set('X-Forwarded-For', '203.0.113.99'));
+  });
+});
+
+describe('requests the database could not store', () => {
+  let app: Express;
+  beforeAll(async () => {
+    app = await loadApp(TEST_ENV);
+  });
+  const refused = (res: request.Response) => {
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual({ code: 'BAD_REQUEST', message: 'The request could not be read.' });
+  };
+
+  it.each(['/api/projects/%00', '/p/a%00b', '/api/projects/search?q=%00', '/api/projects/search?tags=a,%00', '/api/projects/feed?page=1&x=%00'])(
+    'refuses a null character in the address: %s',
+    async (url) => refused(await request(app).get(url)),
+  );
+
+  it('refuses a null character anywhere in a JSON body', async () => {
+    const post = (body: object) => request(app).post('/api/auth/login').send(body);
+    refused(await post({ email: 'a@example.com', password: 'a\u0000b' }));
+    refused(await post({ email: 'a@example.com', password: 'x', extra: [{ deep: ['fine', '\u0000'] }] }));
+  });
+
+  it('leaves ordinary text alone, even when it spells out an escape', async () => {
+    const res = await request(app).post('/api/nope').send({ text: 'C:\\u0000 is 100%00 fine', list: [null, 1, true] });
+    expect(res.status).toBe(404);
+    expect((await request(app).get('/api/nope?q=%2500')).status).toBe(404);
+  });
+
+  it('survives a body nested thousands of levels deep', async () => {
+    const res = await request(app).post('/api/nope').set('Content-Type', 'application/json').send(`${'['.repeat(40_000)}${']'.repeat(40_000)}`);
+    expect(res.status).toBe(404);
+  });
+
+  it.each(['gzip', 'deflate', 'br'])('gives 400 for a damaged %s body, and logs nothing', async (encoding) => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    refused(await request(app).post('/api/auth/login').set('Content-Type', 'application/json').set('Content-Encoding', encoding).send('not compressed at all'));
+    expect(logged).not.toHaveBeenCalled();
+    logged.mockRestore();
+  });
+});
+
+describe('sign-in timing', () => {
+  it('checks an unknown email against a hash as costly as a real one', async () => {
+    const { default: bcrypt } = await import('bcryptjs');
+    const hashSync = vi.spyOn(bcrypt, 'hashSync');
+    await withEnv({ ...TEST_ENV, BCRYPT_ROUNDS: '7' }, () => import('../src/modules/accounts/service.js'));
+    expect(hashSync).toHaveBeenCalledWith(expect.any(String), 7);
+    hashSync.mockRestore();
+  });
+});
+
 describe('error responses', () => {
   const GENERIC = { error: { code: 'SERVER_ERROR', message: 'Something went wrong. Please try again.' } };
   afterEach(() => {
@@ -384,6 +466,35 @@ describe('needs the database', () => {
   });
   afterAll(async () => {
     await helpers.prisma.$disconnect();
+  });
+
+  it('never counts signed-in requests towards the visitor limit, but does count forged cookies', async () => {
+    const user = await helpers.createUser({ email: `hardening-limit-${stamp}@example.com` });
+    const app = await loadApp({ ...TEST_ENV, GUEST_RATE_LIMIT: '3' });
+    const agent = request.agent(app);
+    expect((await agent.post('/api/auth/login').send({ email: user.email, password: helpers.PASSWORD })).status).toBe(200);
+    for (let i = 0; i < 8; i += 1) expect((await agent.get('/api/auth/me')).status).toBe(200);
+
+    // Guests at the same address use up their own allowance, not the signed-in user's.
+    for (let i = 0; i < 4; i += 1) await request(app).get('/api/auth/config');
+    expect((await request(app).get('/api/auth/config')).status).toBe(429);
+    expect((await agent.get('/api/auth/me')).status).toBe(200);
+
+    const forged = async (i: number) => (await request(app).get('/api/auth/me').set('Cookie', `pb_session=forged-${i}`)).status;
+    expect([await forged(1), await forged(2), await forged(3), await forged(4)]).toEqual([401, 401, 401, 429]);
+  });
+
+  it('stops one address guessing across many accounts, without counting successful sign-ins (NFR-S1)', async () => {
+    const user = await helpers.createUser({ email: `hardening-spray-${stamp}@example.com` });
+    const app = await loadApp({ ...TEST_ENV, LOGIN_MAX_ATTEMPTS_PER_ADDRESS: '6' });
+    const signIn = async (email: string, password: string, ip = '203.0.113.1') =>
+      (await request(app).post('/api/auth/login').set('X-Forwarded-For', ip).send({ email, password })).status;
+
+    for (let i = 0; i < 8; i += 1) expect(await signIn(user.email, helpers.PASSWORD)).toBe(200);
+    for (let i = 0; i < 6; i += 1) expect(await signIn(`spray-${i}-${stamp}@example.com`, 'WrongPass1')).toBe(401);
+    expect(await signIn(`spray-7-${stamp}@example.com`, 'WrongPass1')).toBe(429);
+    expect(await signIn(user.email, helpers.PASSWORD)).toBe(429);
+    expect(await signIn(user.email, helpers.PASSWORD, '203.0.113.2')).toBe(200);
   });
 
   it('stores a registered password as a bcrypt hash and the session token only as its SHA-256', async () => {

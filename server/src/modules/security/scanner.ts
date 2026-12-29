@@ -49,6 +49,8 @@ interface TextRule {
   message: string;
 }
 
+// These run on text any member can submit, on the thread that serves everyone. Never put two repeats
+// that can match the same characters side by side (`[a-z]*r[a-z]*`): a crafted text then takes minutes.
 const TEXT_RULES: TextRule[] = [
   { code: 'SCRIPT_TAG', severity: 'DANGEROUS', pattern: /<\s*script\b/i, message: 'Contains a <script> tag.' },
   { code: 'EMBEDDED_FRAME', severity: 'DANGEROUS', pattern: /<\s*(iframe|object|embed|frameset)\b/i, message: 'Embeds another page or plug-in (iframe, object or embed).' },
@@ -62,7 +64,7 @@ const TEXT_RULES: TextRule[] = [
     message: 'A command that downloads something and runs it straight away.',
   },
   { code: 'ENCODED_POWERSHELL', severity: 'DANGEROUS', pattern: /\bpowershell(\.exe)?\b[^\n]{0,80}\s-(e|enc|encodedcommand)\s+[A-Za-z0-9+/=]{20,}/i, message: 'A PowerShell command with a hidden (encoded) payload.' },
-  { code: 'DESTRUCTIVE_COMMAND', severity: 'DANGEROUS', pattern: /\brm\s+-[a-z]*r[a-z]*f?[a-z]*\s+(--no-preserve-root\s+)?\/(\s|$|\*)|:\(\)\s*\{\s*:\|:&\s*\};:|\bformat\s+c:/i, message: 'A command that would wipe a computer.' },
+  { code: 'DESTRUCTIVE_COMMAND', severity: 'DANGEROUS', pattern: /\brm\s+-(?=[a-z]*r)[a-z]+\s+(--no-preserve-root\s+)?\/(\s|$|\*)|:\(\)\s*\{\s*:\|:&\s*\};:|\bformat\s+c:/i, message: 'A command that would wipe a computer.' },
   { code: 'CRYPTO_MINER', severity: 'DANGEROUS', pattern: /\b(coinhive|cryptoloot|xmrig|minergate)\b|stratum\+tcp:\/\//i, message: 'Mentions a cryptocurrency miner or mining pool.' },
   { code: 'CREDENTIAL_FORM', severity: 'SUSPICIOUS', pattern: /<\s*form\b|<\s*input\b[^>]*type\s*=\s*["']?password/i, message: 'Contains an HTML form or password field, as used in phishing.' },
   { code: 'OTHER_HTML', severity: 'SUSPICIOUS', pattern: /<\s*(a|img|svg|link|meta|style|base)\b[^>]*>/i, message: 'Contains HTML markup. It is shown as plain text, but it has no place in a project description.' },

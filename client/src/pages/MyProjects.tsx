@@ -4,7 +4,9 @@ import { api, ApiError, STAGE_LABELS, STATUS_LABELS, type Invite, type MyProject
 import { useAuth } from '../auth/AuthContext';
 import { Alert } from '../components/Alert';
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
+import { LoadMore } from '../components/LoadMore';
 import { SkeletonList } from '../components/ui/Skeleton';
+import { usePagedList } from '../lib/usePagedList';
 import { useRevealChildren } from '../motion';
 
 /** FR02–FR04: the owner's and editor's list of projects, invitations, hide and delete. */
@@ -12,7 +14,7 @@ export function MyProjects() {
   const sections = useRevealChildren<HTMLElement>();
   const { user } = useAuth();
   const location = useLocation();
-  const [items, setItems] = useState<MyProject[] | null>(null);
+  const { items, hasMore, loadingMore, loadMore, reload, error: listError } = usePagedList<MyProject>('/projects/mine');
   const [invites, setInvites] = useState<Invite[]>([]);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(() => {
     const flash = (location.state as { flash?: string } | null)?.flash;
@@ -22,22 +24,19 @@ export function MyProjects() {
   const [deleteError, setDeleteError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
+  const loadInvites = useCallback(async () => {
     try {
-      const [mine, inv] = await Promise.all([
-        api<{ items: MyProject[] }>('/projects/mine'),
-        api<{ items: Invite[] }>('/projects/invites'),
-      ]);
-      setItems(mine.items);
-      setInvites(inv.items);
+      setInvites((await api<{ items: Invite[] }>('/projects/invites')).items);
     } catch (err) {
-      setMessage({ tone: 'error', text: err instanceof ApiError ? err.message : 'Could not load your projects.' });
+      setMessage({ tone: 'error', text: err instanceof ApiError ? err.message : 'Could not load your invitations.' });
     }
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadInvites();
+  }, [loadInvites]);
+
+  const load = () => Promise.all([reload(), loadInvites()]);
 
   async function act(path: string, success: string) {
     setBusy(true);
@@ -86,6 +85,7 @@ export function MyProjects() {
       </header>
 
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
+      {listError && <Alert tone="error">{listError}</Alert>}
 
       {invites.length > 0 && (
         <section className="card card-pad stack" aria-labelledby="invites-title">
@@ -112,7 +112,7 @@ export function MyProjects() {
       )}
 
       {items === null ? (
-        <SkeletonList rows={3} label="Loading your projects…" />
+        !listError && <SkeletonList rows={3} label="Loading your projects…" />
       ) : items.length === 0 ? (
         <section className="card empty">
           <h2>No projects yet</h2>
@@ -182,6 +182,7 @@ export function MyProjects() {
           ))}
         </ul>
       )}
+      <LoadMore hasMore={hasMore} loading={loadingMore} onClick={loadMore} />
 
       {deleting && (
         <ConfirmDeleteDialog title={deleting.title} error={deleteError} busy={busy} onConfirm={confirmDelete} onCancel={() => setDeleting(null)} />

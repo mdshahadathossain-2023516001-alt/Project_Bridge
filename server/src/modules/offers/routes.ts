@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { pageQuery, parseQuery } from '../../lib/paging.js';
 import { param } from '../../lib/params.js';
 import { requirePermission } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validate.js';
@@ -15,7 +16,7 @@ offersRouter.post('/', requirePermission('postOffer'), validateBody(offers.creat
 });
 
 offersRouter.get('/mine', requirePermission('postOffer'), async (req, res) => {
-  res.json(await offers.listMyOffers(req.user!));
+  res.json(await offers.listMyOffers(req.user!, parseQuery(pageQuery, req.query).page));
 });
 
 offersRouter.post('/:id/close', requirePermission('postOffer'), async (req, res) => {

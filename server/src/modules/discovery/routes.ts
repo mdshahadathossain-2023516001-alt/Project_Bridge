@@ -148,10 +148,13 @@ discoveryRouter.get('/search', async (req, res) => {
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const suggestQuery = z.object({ q: z.string().trim().max(100).default('') });
+/** A search is suggested to others only once this many different people have made it. */
+const MIN_SEARCHERS = 3;
 
 /**
- * Live suggestions for the search box, from the last 7 days only: search terms ranked by how often
- * they were searched, and project names ranked by new likes + comments. With no text it shows what is trending.
+ * Live suggestions for the search box, from the last 7 days only: search terms ranked by how many
+ * people searched them, and project names ranked by new likes + comments. With no text it shows what
+ * is trending. What one person typed is private, so a term counts people, not searches.
  */
 discoveryRouter.get('/suggest', requireAuth, async (req, res) => {
   const parsed = suggestQuery.safeParse(req.query);
@@ -162,9 +165,9 @@ discoveryRouter.get('/suggest', requireAuth, async (req, res) => {
 
   const [terms, projects] = await Promise.all([
     prisma.$queryRaw<Array<{ term: string; n: bigint }>>`
-      SELECT "term", COUNT(*) AS n FROM "SearchLog"
+      SELECT "term", COUNT(DISTINCT "userId") AS n FROM "SearchLog"
       WHERE "createdAt" >= ${since} AND "term" LIKE ${like}
-      GROUP BY "term" ORDER BY n DESC, "term" ASC LIMIT 5`,
+      GROUP BY "term" HAVING COUNT(DISTINCT "userId") >= ${MIN_SEARCHERS} ORDER BY n DESC, "term" ASC LIMIT 5`,
     prisma.$queryRaw<Array<{ id: string; title: string; n: bigint }>>`
       SELECT p."id", p."title",
         ((SELECT COUNT(*) FROM "ProjectLike" l WHERE l."projectId" = p."id" AND l."createdAt" >= ${since}) +

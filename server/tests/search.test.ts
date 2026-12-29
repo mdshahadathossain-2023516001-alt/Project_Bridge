@@ -2,7 +2,7 @@
  * AT06 / FR06: case-insensitive name search combined with all selected tags.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { app, createProject, createUser, request, resetDb, signedInAgent } from './helpers.js';
+import { app, createProject, createUser, prisma, request, resetDb, signedInAgent } from './helpers.js';
 
 beforeEach(resetDb);
 
@@ -130,6 +130,24 @@ describe('Search', () => {
 
   it('keeps live suggestions for signed-in users only', async () => {
     expect((await request(app).get('/api/projects/suggest?q=bus')).status).toBe(401);
+  });
+
+  it('suggests a search only once three different people have made it', async () => {
+    const people = await Promise.all([1, 2, 3].map(() => createUser()));
+    const viewer = await agentFor('UPLOADER');
+    const search = (i: number, term: string) => prisma.searchLog.create({ data: { userId: people[i].id, term } });
+    const suggested = async (q: string) =>
+      (await viewer.get(`/api/projects/suggest?q=${q}`)).body.items.filter((s: { kind: string }) => s.kind === 'search');
+
+    // One person repeating a search, or two people sharing it, stays private.
+    for (let i = 0; i < 5; i += 1) await search(0, 'my private topic');
+    await search(1, 'my private topic');
+    expect(await suggested('private')).toEqual([]);
+    expect(await suggested('')).toEqual([]);
+
+    await search(2, 'my private topic');
+    // Scored by people, so repeating a search cannot push it up.
+    expect(await suggested('private')).toEqual([{ kind: 'search', text: 'my private topic', score: 3 }]);
   });
 
   it('lists tags in use for the tag chips', async () => {

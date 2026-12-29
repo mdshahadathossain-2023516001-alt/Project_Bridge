@@ -1,8 +1,40 @@
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { config } from '../config.js';
+import { SESSION_COOKIE } from './session.js';
 
 const message = (msg: string) => ({ error: { code: 'RATE_LIMITED', message: msg } });
 const WINDOW_MS = 15 * 60 * 1000;
+
+/**
+ * Requests that are not signed in, per address. It runs before the session is loaded, so a refused
+ * request never reaches the database, and a request that turns out to be signed in is given back.
+ * Requests carrying a session cookie are counted apart from those without one: a crowd of Guests
+ * behind one campus address cannot shut out its signed-in users, and forged cookies are still limited.
+ */
+export const guestLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: config.guestRateLimit,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req) => req.user !== undefined,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '')}|${req.cookies?.[SESSION_COOKIE] ? 'session' : 'guest'}`,
+  message: message('Too many requests. Please wait a minute and try again.'),
+});
+
+/**
+ * NFR-S1: failed sign-ins per address over all emails, so one address cannot try a common password
+ * on every account. Used with `loginLimiter`, which protects each single account more tightly.
+ */
+export const loginAddressLimiter = rateLimit({
+  windowMs: WINDOW_MS,
+  limit: config.loginMaxAttemptsPerAddress,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (_req, res) => res.statusCode !== 401,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: message('Too many failed sign-in attempts from your network. Please wait 15 minutes and try again.'),
+});
 
 /**
  * NFR-S1: failed sign-ins are limited per address and email. Only wrong credentials (401) count:

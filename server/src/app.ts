@@ -4,7 +4,9 @@ import helmet from 'helmet';
 import { config } from './config.js';
 import { errorHandler, HttpError } from './lib/errors.js';
 import { databaseReachable } from './lib/prisma.js';
+import { jsonBody, refuseNullCharacters } from './middleware/body.js';
 import { checkOrigin, requireHttps } from './middleware/security.js';
+import { guestLimiter } from './middleware/rateLimit.js';
 import { requestLog } from './middleware/requestLog.js';
 import { loadSession } from './middleware/session.js';
 import { accountsRouter } from './modules/accounts/routes.js';
@@ -30,9 +32,11 @@ export function createApp() {
       strictTransportSecurity: config.isProd ? { maxAge: 15552000, includeSubDomains: true } : false,
     }),
   );
-  app.use(checkOrigin);
-  app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
+  app.use(guestLimiter);
+  app.use(checkOrigin);
+  app.use(jsonBody);
+  app.use(refuseNullCharacters);
   app.use(loadSession);
 
   // For the host and uptime checks: 503 when the database does not answer, so a broken server is not reported healthy.

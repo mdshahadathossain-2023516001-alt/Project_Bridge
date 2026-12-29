@@ -4,6 +4,7 @@ import { config } from '../../config.js';
 import { EDITABLE_DRAFT_STATUSES, LIVE_STATUSES, type AuthUser } from '../../domain.js';
 import { audit } from '../../lib/audit.js';
 import { HttpError } from '../../lib/errors.js';
+import { pageWindow, toPage } from '../../lib/paging.js';
 import { prisma, TX_OPTIONS } from '../../lib/prisma.js';
 import { getCoverStorage, getStorage } from '../../lib/storage.js';
 import { toDetail } from '../discovery/visibility.js';
@@ -136,16 +137,17 @@ export async function submitProject(user: AuthUser, id: string) {
 
 // ---------------------------------------------------------------- Owner/editor views
 
-export async function listMine(user: AuthUser) {
+export async function listMine(user: AuthUser, page: number, status?: 'PUBLISHED') {
   const projects = await prisma.project.findMany({
     where: {
-      status: { not: 'DELETED' },
+      status: status ?? { not: 'DELETED' },
       OR: [{ ownerId: user.id }, { members: { some: { userId: user.id, status: 'ACCEPTED' } } }],
     },
     orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     include: { revisions: { where: { status: 'PENDING' }, select: { id: true } } },
+    ...pageWindow(page),
   });
-  return projects.map((p) => ({
+  return toPage(projects, page, (p) => ({
     id: p.id,
     title: p.title,
     status: p.status,

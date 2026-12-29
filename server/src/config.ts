@@ -31,6 +31,10 @@ export const config = {
   resetTokenTtlMs: 60 * 60 * 1000,
   verifyTokenTtlMs: 24 * 60 * 60 * 1000,
   loginMaxAttempts: int('LOGIN_MAX_ATTEMPTS', 5),
+  /** Failed sign-ins from one address over all accounts. Higher, because a campus shares one address. */
+  loginMaxAttemptsPerAddress: int('LOGIN_MAX_ATTEMPTS_PER_ADDRESS', 50),
+  /** Requests per minute from one address that are not signed in. */
+  guestRateLimit: int('GUEST_RATE_LIMIT', 600),
   authRateLimit: int('AUTH_RATE_LIMIT', 20),
   inviteRateLimit: int('INVITE_RATE_LIMIT', 20),
   reportRateLimit: int('REPORT_RATE_LIMIT', 10),

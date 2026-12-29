@@ -4,7 +4,7 @@ import { config } from '../../config.js';
 import { toSignInView } from '../../domain.js';
 import { HttpError } from '../../lib/errors.js';
 import { requireAuth, requirePermission } from '../../middleware/auth.js';
-import { authEmailLimiter, loginLimiter, passwordChangeLimiter } from '../../middleware/rateLimit.js';
+import { authEmailLimiter, loginAddressLimiter, loginLimiter, passwordChangeLimiter } from '../../middleware/rateLimit.js';
 import { clearSessionCookie, setSessionCookie } from '../../middleware/session.js';
 import { validateBody } from '../../middleware/validate.js';
 import { ACCEPTED_IMAGE_TYPES } from '../projects/media.js';
@@ -64,7 +64,7 @@ accountsRouter.post('/resend-verification', authEmailLimiter, validateBody(email
   res.json({ message: 'If a sign-up is waiting for that email, a new link is on its way.' });
 });
 
-accountsRouter.post('/login', loginLimiter, validateBody(loginSchema), async (req, res) => {
+accountsRouter.post('/login', loginAddressLimiter, loginLimiter, validateBody(loginSchema), async (req, res) => {
   const { token, user } = await accounts.login(req.body.email, req.body.password);
   setSessionCookie(res, token);
   res.json({ user: toSignInView(user) });

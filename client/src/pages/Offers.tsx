@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { api, ApiError, OFFER_TYPE_LABELS, type MyOffer, type MyProject } from '../api';
+import { api, ApiError, OFFER_TYPE_LABELS, type MyOffer, type MyProject, type Page } from '../api';
 import { Alert } from '../components/Alert';
 import { SelectField, TextAreaField } from '../components/FormControls';
 import { FormField } from '../components/FormField';
+import { LoadMore } from '../components/LoadMore';
 import { useToast } from '../components/ui/Toast';
 import { SkeletonList } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
+import { usePagedList } from '../lib/usePagedList';
 import { useRevealChildren } from '../motion';
 
 const REVIEW_BADGE: Record<MyOffer['reviewStatus'], { label: string; badge: string }> = {
@@ -19,7 +21,7 @@ const EMPTY = { projectId: '', title: '', skills: '', type: 'FIXED', compensatio
 /** FR11: a Professional's own paid offers, and the form to post one on a project they own or edit. */
 export function Offers() {
   const sections = useRevealChildren<HTMLElement>();
-  const [offers, setOffers] = useState<MyOffer[] | null>(null);
+  const { items: offers, hasMore, loadingMore, loadMore, reload, error: listError } = usePagedList<MyOffer>('/offers/mine');
   const [projects, setProjects] = useState<MyProject[]>([]);
   const [form, setForm] = useState(EMPTY);
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -27,17 +29,20 @@ export function Offers() {
   const [error, setError] = useState('');
   const toast = useToast();
 
-  const load = useCallback(() => {
-    api<{ items: MyOffer[] }>('/offers/mine')
-      .then((res) => setOffers(res.items))
-      .catch((err) => setError(err instanceof ApiError ? err.message : 'Could not load your offers.'));
-  }, []);
+  // The project menu needs every published project, not only the first page of them.
   useEffect(() => {
-    load();
-    api<{ items: MyProject[] }>('/projects/mine')
-      .then((res) => setProjects(res.items.filter((p) => p.status === 'PUBLISHED')))
-      .catch(() => undefined);
-  }, [load]);
+    let cancelled = false;
+    (async () => {
+      for (let page = 1, more = true; more && !cancelled; page += 1) {
+        const res = await api<Page<MyProject>>(`/projects/mine?status=PUBLISHED&page=${page}`);
+        if (!cancelled) setProjects((list) => (page === 1 ? res.items : [...list, ...res.items]));
+        more = res.hasMore;
+      }
+    })().catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const set = (key: keyof typeof EMPTY) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -50,7 +55,7 @@ export function Offers() {
       await api('/offers', { body: { ...form, skills: form.skills.split(',').map((s) => s.trim()).filter(Boolean) } });
       setForm(EMPTY);
       toast('Offer submitted. It becomes visible to Professionals once an Admin approves it.');
-      load();
+      await reload();
     } catch (err) {
       if (err instanceof ApiError) {
         setFields(err.fields);
@@ -65,7 +70,7 @@ export function Offers() {
     setError('');
     try {
       await api(`/offers/${id}/close`, { method: 'POST' });
-      load();
+      await reload();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not close the offer.');
     }
@@ -77,7 +82,7 @@ export function Offers() {
         <h1>My paid offers</h1>
         <p className="muted">Offer paid work on a project you own or edit. ProjectBridge does not process payments; you arrange them directly.</p>
       </header>
-      {error && <Alert tone="error">{error}</Alert>}
+      {(error || listError) && <Alert tone="error">{error || listError}</Alert>}
 
       <section className="card card-pad stack" aria-labelledby="new-offer-title">
         <h2 id="new-offer-title">Post an offer</h2>
@@ -118,7 +123,7 @@ export function Offers() {
 
       <section className="stack" aria-labelledby="my-offers-title">
         <h2 id="my-offers-title">Your offers</h2>
-        {offers === null && <SkeletonList rows={2} label="Loading your offers…" />}
+        {offers === null && !listError && <SkeletonList rows={2} label="Loading your offers…" />}
         {offers?.length === 0 && <EmptyState title="No offers yet">Post paid work on one of your published projects with the form above.</EmptyState>}
         {offers?.map((o) => (
           <article key={o.id} className="card card-pad stack">
@@ -140,6 +145,7 @@ export function Offers() {
             )}
           </article>
         ))}
+        <LoadMore hasMore={hasMore} loading={loadingMore} onClick={loadMore} />
       </section>
     </main>
   );

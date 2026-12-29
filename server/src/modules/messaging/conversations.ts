@@ -3,12 +3,13 @@ import type { AuthUser } from '../../domain.js';
 import { BLOCKED_STATUSES } from '../../domain.js';
 import { decrypt, encrypt } from '../../lib/crypto.js';
 import { HttpError } from '../../lib/errors.js';
+import { pageWindow, toPage } from '../../lib/paging.js';
 import { prisma, TX_OPTIONS } from '../../lib/prisma.js';
 import { notify } from '../notifications/service.js';
 
 /** The context binds the stored value to this column. */
 export const MESSAGE_CONTEXT = 'Message.body';
-const PAGE_SIZE = 30;
+const MESSAGES_PER_PAGE = 30;
 
 export const messageSchema = z.object({
   body: z.string({ required_error: 'Write a message.' }).trim().min(1, 'Write a message.').max(2000, 'Messages can be at most 2000 characters.'),
@@ -37,9 +38,21 @@ async function participantIn(user: AuthUser, conversationId: string) {
 }
 
 /** Your own conversations, newest activity first. The other person is shown by name only. */
-export async function listConversations(user: AuthUser) {
-  const rows = await prisma.conversation.findMany({
-    where: { participants: { some: { userId: user.id } } },
+export async function listConversations(user: AuthUser, page: number) {
+  const { skip, take } = pageWindow(page);
+  // Prisma cannot sort by a related row's date, so the database picks this page's ids in order first.
+  const ordered = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT c."id"
+    FROM "ConversationParticipant" p
+    JOIN "Conversation" c ON c."id" = p."conversationId"
+    LEFT JOIN LATERAL (
+      SELECT m."createdAt" FROM "Message" m WHERE m."conversationId" = c."id" ORDER BY m."createdAt" DESC LIMIT 1
+    ) latest ON TRUE
+    WHERE p."userId" = ${user.id}
+    ORDER BY COALESCE(latest."createdAt", c."createdAt") DESC, c."id" DESC
+    OFFSET ${skip} LIMIT ${take}`;
+  const found = await prisma.conversation.findMany({
+    where: { id: { in: ordered.map((o) => o.id) }, participants: { some: { userId: user.id } } },
     include: {
       participants: { include: { user: { select: { id: true, name: true } } } },
       messages: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1 },
@@ -47,7 +60,9 @@ export async function listConversations(user: AuthUser) {
       contactRequest: { select: { project: { select: { id: true, title: true, status: true } } } },
     },
   });
-  const items = rows.map((c) => {
+  const byId = new Map(found.map((c) => [c.id, c]));
+  const rows = ordered.flatMap(({ id }) => byId.get(id) ?? []);
+  return toPage(rows, page, (c) => {
     const other = c.participants.find((p) => p.userId !== user.id)?.user;
     const last = c.messages[0];
     const project = c.contactRequest?.project;
@@ -59,8 +74,6 @@ export async function listConversations(user: AuthUser) {
       updatedAt: (last?.createdAt ?? c.createdAt).toISOString(),
     };
   });
-  items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  return { items };
 }
 
 /** Newest first, a page at a time. Pass the returned nextCursor to read older messages. */
@@ -73,14 +86,14 @@ export async function listMessages(user: AuthUser, conversationId: string, curso
   const rows = await prisma.message.findMany({
     where: { conversationId },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: PAGE_SIZE + 1,
+    take: MESSAGES_PER_PAGE + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
   });
-  const page = rows.slice(0, PAGE_SIZE);
+  const page = rows.slice(0, MESSAGES_PER_PAGE);
   return {
     with: other ? { id: other.id, name: other.name } : null,
     items: page.map((m) => ({ id: m.id, body: readBody(m.body), mine: m.senderId === user.id, createdAt: m.createdAt.toISOString() })),
-    nextCursor: rows.length > PAGE_SIZE ? page[page.length - 1].id : null,
+    nextCursor: rows.length > MESSAGES_PER_PAGE ? page[page.length - 1].id : null,
   };
 }
 

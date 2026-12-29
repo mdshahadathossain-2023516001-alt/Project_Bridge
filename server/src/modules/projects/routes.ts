@@ -1,7 +1,9 @@
 import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
+import { z } from 'zod';
 import { config } from '../../config.js';
 import { HttpError } from '../../lib/errors.js';
+import { pageQuery, parseQuery } from '../../lib/paging.js';
 import { param } from '../../lib/params.js';
 import { requireAuth, requirePermission } from '../../middleware/auth.js';
 import { inviteLimiter } from '../../middleware/rateLimit.js';
@@ -65,8 +67,12 @@ const screenshots = images(
 const cover = images(upload.single('cover'), `The cover image must be at most ${maxMb} MB.`, 'Upload one image, using the "cover" field.');
 
 
+/** `status=PUBLISHED` gives the projects a paid offer can be posted on. */
+const mineQuery = pageQuery.extend({ status: z.literal('PUBLISHED').optional() });
+
 projectsRouter.get('/mine', requireAuth, async (req, res) => {
-  res.json({ items: await projects.listMine(req.user!) });
+  const { page, status } = parseQuery(mineQuery, req.query, 'Invalid page number or status.');
+  res.json(await projects.listMine(req.user!, page, status));
 });
 
 projectsRouter.get('/invites', requireAuth, async (req, res) => {

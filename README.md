@@ -125,7 +125,9 @@ New features go in a new `server/src/modules/<name>/` folder with `routes.ts` an
 - Google ID tokens are verified on the server: signature, expiry, and that they were issued for our client ID. Google accounts with unverified emails are refused.
 - Sessions are stored on the server in an httpOnly, SameSite=Lax cookie. The account's status is re-checked on every request, so a ban or suspension signs the user out immediately, including Google sign-ins.
 - Registration always creates an **Uploader**; a `role` field in the request is ignored. Professional and Admin roles can only be assigned by an Admin (FR15, later).
-- Failed sign-ins are rate-limited: 5 per 15 minutes per IP and email (per IP alone for Google sign-in, whose requests carry no email). Forgot-password never reveals whether an email is registered.
+- Failed sign-ins are rate-limited: 5 per 15 minutes per IP and email (per IP alone for Google sign-in, whose requests carry no email), and 50 per 15 minutes per IP over all emails, so one address cannot try a common password on every account. Forgot-password never reveals whether an email is registered.
+- Requests that are not signed in are limited to 600 a minute per IP (`GUEST_RATE_LIMIT`), checked before the database is used. Signed-in requests do not count.
+- Search suggestions show other people's searches only once three different people have made the same one in the last week.
 - Restricted feed fields are left out of the API response, not just hidden in the browser.
 - A production server refuses to start unless `NODE_ENV=production` and `APP_URL` (https), `TRUST_PROXY` and `ENCRYPTION_KEYS` are set. Most hosting platforms need `TRUST_PROXY=1`; see `server/.env.example`. The server also refuses to start if `NODE_ENV` is not set at all.
 - Production redirects HTTP to HTTPS and sends HSTS. A state-changing request whose `Origin` differs from `APP_URL` gets 403 `BAD_ORIGIN`; in development, any localhost port is also accepted, because Vite can move ports.

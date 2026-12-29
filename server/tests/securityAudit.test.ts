@@ -26,6 +26,28 @@ describe('Scanner rules (no database)', () => {
     expect(codes(scanText('overview', 'Pool: stratum+tcp://pool.example.com:3333'))).toContain('CRYPTO_MINER');
   });
 
+  it('recognises every spelling of a disk-wiping command, and leaves harmless ones alone', () => {
+    for (const text of ['rm -rf /', 'rm -fr /', 'sudo rm -r /', 'RM -Rfv /*', 'rm -rf --no-preserve-root /']) {
+      expect(codes(scanText('overview', text)), text).toContain('DESTRUCTIVE_COMMAND');
+    }
+    for (const text of ['rm -f /', 'rm -rf ./build', 'rm -rf node_modules', 'Use rm to delete a file']) {
+      expect(codes(scanText('overview', text)), text).not.toContain('DESTRUCTIVE_COMMAND');
+    }
+  });
+
+  // The scan runs on the thread that serves everyone, so one slow text would freeze the whole site.
+  it.each([
+    ['a long rm flag', `rm -${'r'.repeat(20_000)}`],
+    ['many rm flags', 'rm -rrrrrrrr '.repeat(1_500)],
+    ['many unclosed tags', '<a '.repeat(6_000)],
+    ['many unfinished downloads', 'curl '.repeat(4_000)],
+    ['one long encoded run', 'A'.repeat(20_000)],
+  ])('stays fast on crafted text: %s', (_name, text) => {
+    const started = performance.now();
+    scanText('overview', text);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it('marks obfuscation and hidden characters as suspicious', () => {
     expect(scanText('overview', 'run eval(atob("ZG9jdW1lbnQ="))')[0]).toMatchObject({ code: 'OBFUSCATED_CODE', severity: 'SUSPICIOUS' });
     expect(codes(scanText('title', 'Invoice‮txt.exe'))).toContain('HIDDEN_CHARACTERS');

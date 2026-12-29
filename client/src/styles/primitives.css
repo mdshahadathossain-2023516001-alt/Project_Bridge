@@ -515,6 +515,12 @@ select.input:focus {
   box-shadow: inset 0 -2px 0 var(--ink);
   border-radius: 0;
 }
+.nav-user-name {
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .nav-bell .icon {
   width: 20px;
   height: 20px;
@@ -541,7 +547,7 @@ select.input:focus {
 }
 
 /* With six links plus the actions, the bar needs two rows below desktop width. */
-@media (max-width: 960px) {
+@media (max-width: 1160px) {
   .navbar-inner {
     height: auto;
     flex-wrap: wrap;

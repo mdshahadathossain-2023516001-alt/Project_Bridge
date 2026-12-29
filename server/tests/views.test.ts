@@ -20,6 +20,7 @@ import { rolesRouter } from '../src/modules/roles/routes.js';
 import { shareRouter } from '../src/modules/sharing/routes.js';
 import { reportsRouter } from '../src/modules/reports/routes.js';
 import { encrypt } from '../src/lib/crypto.js';
+import { guestLimiter } from '../src/middleware/rateLimit.js';
 import { GUEST_COOKIE } from '../src/modules/discovery/guestLimit.js';
 import { discoveryRouter } from '../src/modules/discovery/routes.js';
 import { projectsRouter } from '../src/modules/projects/routes.js';
@@ -384,9 +385,9 @@ describe('Route inventory', () => {
   it('the app mounts the known routers and otherwise only known middleware', () => {
     const mounted = appLayers()
       .filter((layer) => !layer.route)
-      .map((layer) => ROUTERS.find(([, router]) => router === layer.handle)?.[0] ?? layer.name);
+      .map((layer) => ROUTERS.find(([, router]) => router === layer.handle)?.[0] ?? (layer.handle === guestLimiter ? 'guestLimiter' : layer.name));
     expect(mounted).toEqual([
-      'requireHttps', 'helmetMiddleware', 'checkOrigin', 'jsonParser', 'cookieParser', 'loadSession',
+      'requireHttps', 'helmetMiddleware', 'cookieParser', 'guestLimiter', 'checkOrigin', 'jsonBody', 'refuseNullCharacters', 'loadSession',
       'accounts', 'projects', 'discovery', 'engagement', 'messaging', 'offers', 'notifications', 'reports', 'roles', 'admin', 'share',
       '<anonymous>', 'errorHandler',
     ]);

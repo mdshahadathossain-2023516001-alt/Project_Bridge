@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { Link } from 'react-router';
 import { api, ApiError, ROLE_LABELS, STAGE_LABELS, STATUS_LABELS, upload, type MyProfile, type MyProject, type Role } from '../api';
 import { Alert } from '../components/Alert';
+import { LoadMore } from '../components/LoadMore';
 import { FormField, PasswordChecklist } from '../components/FormField';
 import { Button } from '../components/ui/Button';
 import { passwordProblem } from '../passwordRules';
 import { TextDialog } from '../components/TextDialog';
 import { useAuth } from '../auth/AuthContext';
 import { Avatar } from '../components/Avatar';
+import { usePagedList } from '../lib/usePagedList';
 import { useRevealChildren } from '../motion';
 
 const ROLE_BADGE: Record<Role, string> = {
@@ -345,13 +347,7 @@ function ActivityStats({ profile }: { profile: MyProfile | null | undefined }) {
 
 /** The projects this user owns or edits, newest change first. */
 function UploadedProjects() {
-  const [items, setItems] = useState<MyProject[] | null | undefined>(undefined);
-
-  useEffect(() => {
-    api<{ items: MyProject[] }>('/projects/mine')
-      .then((res) => setItems(res.items))
-      .catch(() => setItems(null));
-  }, []);
+  const { items, hasMore, loadingMore, loadMore, error } = usePagedList<MyProject>('/projects/mine');
 
   return (
     <section className="card card-pad stack" aria-labelledby="uploaded-title">
@@ -361,10 +357,9 @@ function UploadedProjects() {
           Manage projects
         </Link>
       </div>
-      {items === undefined ? (
-        <p className="muted" role="status">Loading your projects…</p>
-      ) : items === null ? (
-        <Alert tone="error">Could not load your projects. Refresh the page to try again.</Alert>
+      {error && <Alert tone="error">Could not load your projects. Refresh the page to try again.</Alert>}
+      {items === null ? (
+        !error && <p className="muted" role="status">Loading your projects…</p>
       ) : items.length === 0 ? (
         <p className="muted">You have not uploaded any projects yet.</p>
       ) : (
@@ -389,6 +384,7 @@ function UploadedProjects() {
           ))}
         </ul>
       )}
+      <LoadMore hasMore={hasMore} loading={loadingMore} onClick={loadMore} />
     </section>
   );
 }

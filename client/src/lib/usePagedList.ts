@@ -37,6 +37,18 @@ export function usePagedList<T, Extra extends object = object>(path: string) {
     void reload();
   }, [reload]);
 
+  /** Brings the newest items to the top and keeps every page already loaded. */
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetchPage(1);
+      const newest = new Set(res.items.map((item) => (item as { id?: string }).id));
+      setItems((current) => [...res.items, ...(current ?? []).filter((item) => !newest.has((item as { id?: string }).id))]);
+      setHasMore((current) => current || res.hasMore);
+    } catch {
+      // The list on screen is still right, only a little old; the next refresh catches up.
+    }
+  }, [fetchPage]);
+
   const loadMore = useCallback(async () => {
     setLoadingMore(true);
     setError('');
@@ -56,5 +68,5 @@ export function usePagedList<T, Extra extends object = object>(path: string) {
     }
   }, [fetchPage, page]);
 
-  return { items, extra, hasMore, loadingMore, loadMore, reload, error, setError };
+  return { items, extra, hasMore, loadingMore, loadMore, reload, refresh, error, setError };
 }
