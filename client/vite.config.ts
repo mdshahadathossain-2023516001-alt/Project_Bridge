@@ -7,6 +7,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    // Lets Cloudflare quick-tunnel links (https://*.trycloudflare.com) reach the dev server.
+    allowedHosts: ['.trycloudflare.com'],
     // Same-origin API calls in development, so the session cookie just works.
     // '^/p/' only: a plain '/p' would also catch /projects and break those pages.
     proxy,
