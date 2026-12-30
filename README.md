@@ -71,10 +71,10 @@ New Google users become **Uploaders**, and creating one needs the Content policy
 
 Known gaps in linking: team members added to the account's projects before linking stay on them. A different Google account with the same email replaces the existing link, and a sign-in by the previously linked Google account in flight at that moment can keep its session for up to 7 days; whether a link may be replaced at all is still undecided.
 
-### Password-reset email (Gmail)
+### Sign-up and password-reset email (Gmail)
 In `server/.env` set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER=<gmail address>` and `SMTP_PASS=<App Password>`. Create the App Password under Google Account → Security → 2-Step Verification → App passwords; it is not your normal password.
 
-If `SMTP_HOST` is empty, emails go to an **Ethereal test inbox and are not delivered**. The server console prints a warning, plus the reset link and a `Preview:` URL for each email.
+If `SMTP_HOST` is empty, emails go to an **Ethereal test inbox and are not delivered**. The server console prints a warning, plus the text of each email, including its link, and a `Preview:` URL.
 
 ### Demo accounts (seeded)
 The password for every seeded account is **`Password123!`**.
@@ -125,6 +125,7 @@ New features go in a new `server/src/modules/<name>/` folder with `routes.ts` an
 - Passwords are hashed with bcrypt (12 rounds). Session and reset tokens are random 256-bit values, and only their SHA-256 hashes are stored.
 - Google ID tokens are verified on the server: signature, expiry, and that they were issued for our client ID. Google accounts with unverified emails are refused.
 - Sessions are stored on the server in an httpOnly, SameSite=Lax cookie. The account's status is re-checked on every request, so a ban or suspension signs the user out immediately, including Google sign-ins.
+- Signing up creates no account. It mails a one-time link, valid for 24 hours, and the account exists only once that link is used (or Google has proven the address). Until then, signing in is refused, with an offer to send a new link.
 - Registration always creates an **Uploader**; a `role` field in the request is ignored. Professional and Admin roles can only be assigned by an Admin (FR15, later).
 - Failed sign-ins are rate-limited: 5 per 15 minutes per IP and email (per IP alone for Google sign-in, whose requests carry no email), and 50 per 15 minutes per IP over all emails, so one address cannot try a common password on every account. Forgot-password never reveals whether an email is registered.
 - Requests that are not signed in are limited to 600 a minute per IP (`GUEST_RATE_LIMIT`), checked before the database is used. Signed-in requests do not count.
@@ -136,7 +137,7 @@ New features go in a new `server/src/modules/<name>/` folder with `routes.ts` an
 - Each Admin review decision commits its status change, audit row (with old and new values) and owner notice together, or not at all.
 - `server/src/lib/crypto.ts` provides AES-256-GCM encryption with versioned keys for private text columns, so far report reasons and contact-request introductions. `server/.env` needs `ENCRYPTION_KEYS`, and everyone sharing a database must use the same key, or that text appears blank. Losing a key makes data encrypted with it unrecoverable, so back keys up outside the repo.
 
-**Scope change to record:** proposal FR01 lists "verify email". Email verification was removed at the team's request, and Google sign-in was added. Record this as a teacher-approved scope change (proposal §7.4).
+**Scope change to record:** Google sign-in was added to FR01. Record it as a teacher-approved scope change (proposal §7.4). Email verification, which FR01 asks for, was left out at first and added on 21 Nov 2026, so it needs no scope change.
 
 ## AT01 acceptance evidence
 
@@ -144,7 +145,8 @@ Run `npm test`. The verbose reporter prints one line per check:
 
 | AT01 check | Test group |
 |---|---|
-| Register; new accounts start as Uploader and are signed in; no self-assigned role | AT01.1 Registration |
+| Register; no account or sign-in until the emailed link is used; new accounts start as Uploader; no self-assigned role | AT01.1 Registration |
+| Verify email: the link works once, for 24 hours; expired, replaced and made-up links create nothing; sign-in is refused before confirming; a new link can be sent; Google can prove the address instead | AT01.1 Email confirmation at sign-up |
 | Sign in / sign out, generic failure message, rate limit | AT01.2 Sign in / sign out |
 | Google sign-in: new user, account linking, banned, unverified, forged token | AT01.3 Sign in with Google |
 | Linking ends the first registrant's sessions, password and unused reset links; the Google user can set a password; a later Google sign-in clears nothing | AT01.3 Google linking shuts out whoever registered the address first |
