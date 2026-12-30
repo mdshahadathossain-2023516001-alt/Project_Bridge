@@ -10,6 +10,7 @@ Last full check (22 Nov, before pushing): both typechecks, the client build, and
 
 | Area | State on 22 Nov |
 |------|-----------------|
+| Profile picture | Built 31 Dec: upload, change and remove on the Account page, shown there and in the menu to its owner only. Migration `20261231090000_user_profile_photo` was applied to the shared database on 31 Dec with the team lead's OK; it adds one optional column, so older code keeps working. |
 | Profile cover fix | Done on branch `fix/db-stall`: empty cover is a drafting grid labelled "No cover photo", button readable in both themes. The MacBook's `fix/profile-cover` branch was never pushed; drop it. |
 | Email verification (FR01) | Built on branch `fix/db-stall`; its migration was applied to the shared database on 21 Nov (11 existing accounts marked verified). Sign-up saves a pending registration and emails a one-time link valid 24 hours; the account and its first sign-in exist only once the link is used. Later sign-ins need no email. Existing accounts are marked verified by the migration. |
 | Content policy, copyright reports (NFR-L1) | Built on branch `fix/db-stall` (22 Nov), migration `20261122120000_report_categories` applied to the shared database on 22 Nov (2 existing reports set to Other). `/policy` page linked in the footer; sign-up and new Google accounts need a ticked agreement, recorded as `policyAcceptedAt`; every report has a category, and copyright reports carry the owner's statement and an optional link. |

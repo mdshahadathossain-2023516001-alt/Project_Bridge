@@ -156,13 +156,15 @@ describe('NFR-R2 Restoring', () => {
     const uploaded = await make('uploaded', `${old}/projects/1/cover.png`);
     const elsewhere = await make('elsewhere', 'https://images.example.com/pic.png');
     const none = await make('none', null);
-    await prisma.userProfile.create({ data: { userId: owner.id, coverUrl: `${old}/users/1/cover.png` } });
+    await prisma.userProfile.create({ data: { userId: owner.id, coverUrl: `${old}/users/1/cover.png`, photoUrl: `${old}/users/1/photo.png` } });
 
-    expect(await repointCovers(process.env.DATABASE_URL!, 'https://new.supabase.co/', 'project-covers')).toBe(2);
+    expect(await repointCovers(process.env.DATABASE_URL!, 'https://new.supabase.co/', 'project-covers')).toBe(3);
     const now = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).thumbnailUrl;
     expect(await now(uploaded.id)).toBe('https://new.supabase.co/storage/v1/object/public/project-covers/projects/1/cover.png');
     expect(await now(elsewhere.id)).toBe('https://images.example.com/pic.png');
     expect(await now(none.id)).toBeNull();
-    expect((await prisma.userProfile.findFirstOrThrow()).coverUrl).toBe('https://new.supabase.co/storage/v1/object/public/project-covers/users/1/cover.png');
+    const profile = await prisma.userProfile.findFirstOrThrow();
+    expect(profile.coverUrl).toBe('https://new.supabase.co/storage/v1/object/public/project-covers/users/1/cover.png');
+    expect(profile.photoUrl).toBe('https://new.supabase.co/storage/v1/object/public/project-covers/users/1/photo.png');
   });
 });

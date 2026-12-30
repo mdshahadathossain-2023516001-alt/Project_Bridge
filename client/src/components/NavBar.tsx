@@ -78,7 +78,7 @@ export function NavBar() {
                 {unread > 0 && <span className="nav-bell-count">{unread > 99 ? '99+' : unread}</span>}
               </Link>
               <Link to="/account" className="nav-user" aria-label={`Your account (${user.name})`}>
-                <Avatar name={user.name} size={30} />
+                <Avatar name={user.name} size={30} photoUrl={user.photoUrl} />
                 <span className="nav-user-name">{user.name.split(' ')[0]}</span>
               </Link>
               <button type="button" className="btn btn-ghost" onClick={handleLogout}>

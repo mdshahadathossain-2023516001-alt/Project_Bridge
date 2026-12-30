@@ -1,6 +1,8 @@
-/** Account page extras: the user's own cover photo and activity statistics. */
-import { beforeEach, describe, expect, it } from 'vitest';
+/** Account page extras: the user's own cover photo, profile picture and activity statistics. */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { app, coverStorage, createProject, createUser, PNG_BYTES, prisma, request, resetDb, signedInAgent } from './helpers.js';
+
+type Agent = Awaited<ReturnType<typeof signedInAgent>>;
 
 beforeEach(resetDb);
 
@@ -45,27 +47,36 @@ describe('GET /api/auth/me/profile', () => {
   });
 });
 
-describe('Profile cover photo', () => {
-  const upload = (agent: Awaited<ReturnType<typeof signedInAgent>>, bytes = PNG_BYTES, type = 'image/png') =>
-    agent.post('/api/auth/me/cover').attach('cover', bytes, { filename: 'cover.png', contentType: type });
+/** Both pictures follow the same rules; each is read back where the client reads it. */
+const IMAGES = [
+  { kind: 'cover', key: 'coverUrl', audit: 'PROFILE_COVER', read: async (agent: Agent) => (await agent.get('/api/auth/me/profile')).body.coverUrl },
+  { kind: 'photo', key: 'photoUrl', audit: 'PROFILE_PHOTO', read: async (agent: Agent) => (await agent.get('/api/auth/me')).body.user.photoUrl },
+];
 
-  it('uploads, replaces and removes the user’s own cover', async () => {
+describe.each(IMAGES)('Profile picture: $kind', ({ kind, key, audit, read }) => {
+  const url = `/api/auth/me/${kind}`;
+  const upload = (agent: Agent, bytes = PNG_BYTES, type = 'image/png') =>
+    agent.post(url).attach(kind, bytes, { filename: 'image.png', contentType: type });
+
+  it('uploads, replaces and removes the user’s own picture', async () => {
     const user = await createUser();
     const agent = await signedInAgent(user.email);
+    expect(await read(agent)).toBeNull();
 
     const first = await upload(agent);
     expect(first.status).toBe(200);
-    expect(first.body.coverUrl).toMatch(new RegExp(`^memory://users/${user.id}/cover-.+\\.png$`));
-    expect((await agent.get('/api/auth/me/profile')).body.coverUrl).toBe(first.body.coverUrl);
+    expect(Object.keys(first.body)).toEqual([key]);
+    expect(first.body[key]).toMatch(new RegExp(`^memory://users/${user.id}/${kind}-.+\\.png$`));
+    expect(await read(agent)).toBe(first.body[key]);
 
     const second = await upload(agent);
-    expect(second.body.coverUrl).not.toBe(first.body.coverUrl);
-    expect([...coverStorage.objects.keys()]).toEqual([second.body.coverUrl.replace('memory://', '')]);
+    expect(second.body[key]).not.toBe(first.body[key]);
+    expect([...coverStorage.objects.keys()]).toEqual([second.body[key].replace('memory://', '')]);
 
-    expect((await agent.delete('/api/auth/me/cover')).status).toBe(204);
+    expect((await agent.delete(url)).status).toBe(204);
     expect(coverStorage.objects.size).toBe(0);
-    expect((await agent.get('/api/auth/me/profile')).body.coverUrl).toBeNull();
-    expect(await prisma.auditLog.count({ where: { targetId: user.id, action: { startsWith: 'PROFILE_COVER' } } })).toBe(3);
+    expect(await read(agent)).toBeNull();
+    expect(await prisma.auditLog.count({ where: { targetId: user.id, action: { startsWith: audit } } })).toBe(3);
   });
 
   it('refuses a file that is not really an image', async () => {
@@ -83,32 +94,76 @@ describe('Profile cover photo', () => {
     expect(coverStorage.objects.size).toBe(0);
   });
 
-  it('refuses a request without a file', async () => {
+  it('refuses a file over 2 MB', async () => {
     const agent = await signedInAgent((await createUser()).email);
-    expect((await agent.post('/api/auth/me/cover')).status).toBe(400);
+    const res = await upload(agent, Buffer.concat([PNG_BYTES, Buffer.alloc(2 * 1024 * 1024)]));
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('FILE_TOO_LARGE');
+    expect(coverStorage.objects.size).toBe(0);
   });
 
-  it('a RESTRICTED account cannot change its cover', async () => {
+  it('refuses a request without a file', async () => {
+    const agent = await signedInAgent((await createUser()).email);
+    expect((await agent.post(url)).status).toBe(400);
+  });
+
+  it('a RESTRICTED account cannot change it', async () => {
     const agent = await signedInAgent((await createUser({ status: 'RESTRICTED' })).email);
     const res = await upload(agent);
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('ACCOUNT_RESTRICTED');
-    expect((await agent.delete('/api/auth/me/cover')).status).toBe(403);
+    expect((await agent.delete(url)).status).toBe(403);
     expect(coverStorage.objects.size).toBe(0);
   });
 
-  it('a Guest cannot upload a cover', async () => {
-    const res = await request(app).post('/api/auth/me/cover').attach('cover', PNG_BYTES, { filename: 'c.png', contentType: 'image/png' });
+  it('a Guest cannot upload or remove one', async () => {
+    const res = await request(app).post(url).attach(kind, PNG_BYTES, { filename: 'c.png', contentType: 'image/png' });
     expect(res.status).toBe(401);
+    expect((await request(app).delete(url)).status).toBe(401);
     expect(coverStorage.objects.size).toBe(0);
   });
 
-  it('one user’s cover never touches another’s', async () => {
+  it('one user’s picture never touches another’s', async () => {
     const alice = await signedInAgent((await createUser()).email);
     const bob = await signedInAgent((await createUser()).email);
-    const aliceCover = (await upload(alice)).body.coverUrl;
-    await bob.delete('/api/auth/me/cover');
-    expect((await alice.get('/api/auth/me/profile')).body.coverUrl).toBe(aliceCover);
-    expect((await bob.get('/api/auth/me/profile')).body.coverUrl).toBeNull();
+    const hers = (await upload(alice)).body[key];
+    await bob.delete(url);
+    expect(await read(alice)).toBe(hers);
+    expect(await read(bob)).toBeNull();
+  });
+});
+
+it('the cover photo and the profile picture are kept apart', async () => {
+  const agent = await signedInAgent((await createUser()).email);
+  const [cover, photo] = IMAGES;
+  const { coverUrl } = (await agent.post('/api/auth/me/cover').attach('cover', PNG_BYTES, { filename: 'c.png', contentType: 'image/png' })).body;
+  const { photoUrl } = (await agent.post('/api/auth/me/photo').attach('photo', PNG_BYTES, { filename: 'p.png', contentType: 'image/png' })).body;
+  expect(coverStorage.objects.size).toBe(2);
+  await agent.delete('/api/auth/me/cover');
+  expect(await cover.read(agent)).toBeNull();
+  expect(await photo.read(agent)).toBe(photoUrl);
+  expect(coverUrl).not.toBe(photoUrl);
+  expect([...coverStorage.objects.keys()]).toEqual([photoUrl.replace('memory://', '')]);
+});
+
+describe('A database that does not have the profile picture column yet', () => {
+  beforeEach(async () => void (await prisma.$executeRawUnsafe('ALTER TABLE "UserProfile" DROP COLUMN "photoUrl"')));
+  afterEach(async () => void (await prisma.$executeRawUnsafe('ALTER TABLE "UserProfile" ADD COLUMN "photoUrl" TEXT')));
+
+  it('still signs in and changes covers, and says pictures are not available', async () => {
+    const agent = await signedInAgent((await createUser()).email);
+    const [cover, photo] = IMAGES;
+    expect(await photo.read(agent)).toBeNull();
+
+    const set = await agent.post('/api/auth/me/cover').attach('cover', PNG_BYTES, { filename: 'c.png', contentType: 'image/png' });
+    expect(set.status).toBe(200);
+    expect(await cover.read(agent)).toBe(set.body.coverUrl);
+    expect((await agent.delete('/api/auth/me/cover')).status).toBe(204);
+
+    const refused = await agent.post('/api/auth/me/photo').attach('photo', PNG_BYTES, { filename: 'p.png', contentType: 'image/png' });
+    expect(refused.status).toBe(503);
+    expect(refused.body.error.code).toBe('PROFILE_UNAVAILABLE');
+    expect((await agent.delete('/api/auth/me/photo')).status).toBe(204);
+    expect(coverStorage.objects.size).toBe(0);
   });
 });

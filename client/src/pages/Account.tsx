@@ -18,12 +18,12 @@ const ROLE_BADGE: Record<Role, string> = {
   ADMIN: 'badge-navy',
 };
 
-const COVER_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
-const COVER_MAX_BYTES = 2 * 1024 * 1024;
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 
 export function Account() {
   const sections = useRevealChildren<HTMLElement>();
-  const { user } = useAuth();
+  const { user, setPhotoUrl } = useAuth();
   const [profile, setProfile] = useState<MyProfile | null | undefined>(undefined);
 
   const loadProfile = () =>
@@ -47,7 +47,7 @@ export function Account() {
           onChange={(coverUrl) => setProfile((p) => (p ? { ...p, coverUrl } : p))}
         />
         <div className="profile card-pad">
-          <Avatar name={user.name} size={64} />
+          <Avatar name={user.name} size={80} photoUrl={user.photoUrl} />
           <div className="profile-info">
             <h1>{user.name}</h1>
             <span className="muted">{user.email}</span>
@@ -55,6 +55,7 @@ export function Account() {
               {ROLE_LABELS[user.role]}
             </span>
           </div>
+          {user.status === 'ACTIVE' && <ProfilePicture url={user.photoUrl} onChange={setPhotoUrl} />}
         </div>
       </section>
 
@@ -99,56 +100,67 @@ export function Account() {
   );
 }
 
-/** The user's own cover photo, shown as a banner above their name. */
-function CoverPhoto({ url, canEdit, onChange }: { url: string | null; canEdit: boolean; onChange: (url: string | null) => void }) {
+interface ImageProps {
+  url: string | null;
+  onChange: (url: string | null) => void;
+}
+
+/** Uploading and removing one of the user's own pictures: /auth/me/cover or /auth/me/photo. */
+function useOwnImage(kind: 'cover' | 'photo', label: string, onChange: ImageProps['onChange']) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  async function run(action: () => Promise<string | null>, failed: string) {
+    setBusy(true);
+    setError('');
+    try {
+      onChange(await action());
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : failed);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function choose(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setError('');
-    if (!COVER_TYPES.includes(file.type)) return setError('The cover photo must be a PNG, JPEG or WebP image.');
-    if (file.size > COVER_MAX_BYTES) return setError('The cover photo must be at most 2 MB.');
-    setBusy(true);
-    try {
-      const form = new FormData();
-      form.append('cover', file);
-      const res = await upload<{ coverUrl: string }>('/auth/me/cover', form);
-      onChange(res.coverUrl);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not upload the cover photo.');
-    } finally {
-      setBusy(false);
-    }
+    if (!IMAGE_TYPES.includes(file.type)) return setError(`The ${label} must be a PNG, JPEG or WebP image.`);
+    if (file.size > IMAGE_MAX_BYTES) return setError(`The ${label} must be at most 2 MB.`);
+    const form = new FormData();
+    form.append(kind, file);
+    await run(async () => {
+      const res = await upload<{ coverUrl?: string; photoUrl?: string }>(`/auth/me/${kind}`, form);
+      return res[`${kind}Url`] ?? null;
+    }, `Could not upload the ${label}.`);
   }
 
-  async function remove() {
-    setBusy(true);
-    setError('');
-    try {
-      await api('/auth/me/cover', { method: 'DELETE' });
-      onChange(null);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not remove the cover photo.');
-    } finally {
-      setBusy(false);
-    }
-  }
+  const remove = () =>
+    run(async () => {
+      await api(`/auth/me/${kind}`, { method: 'DELETE' });
+      return null;
+    }, `Could not remove the ${label}.`);
 
+  const picker = <input ref={input} type="file" accept={IMAGE_TYPES.join(',')} onChange={choose} hidden aria-hidden="true" tabIndex={-1} data-image={kind} />;
+  return { picker, busy, error, remove, open: () => input.current?.click() };
+}
+
+/** The user's own cover photo, shown as a banner above their name. */
+function CoverPhoto({ url, canEdit, onChange }: ImageProps & { canEdit: boolean }) {
+  const { picker, busy, error, remove, open } = useOwnImage('cover', 'cover photo', onChange);
   return (
     <div className={url ? 'profile-cover has-image' : 'profile-cover'} style={url ? { backgroundImage: `url("${url}")` } : undefined}>
       {!url && <span className="annotation profile-cover-empty">No cover photo</span>}
       {canEdit && (
         <div className="profile-cover-actions">
-          <input ref={input} type="file" accept={COVER_TYPES.join(',')} onChange={choose} hidden aria-hidden="true" tabIndex={-1} />
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => input.current?.click()} disabled={busy}>
+          {picker}
+          <button type="button" className="btn btn-secondary btn-sm" onClick={open} disabled={busy}>
             {busy ? 'Saving…' : url ? 'Change cover photo' : 'Upload cover photo'}
           </button>
           {url && (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={remove} disabled={busy}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={remove} disabled={busy} aria-label="Remove cover photo">
               Remove
             </button>
           )}
@@ -160,6 +172,30 @@ function CoverPhoto({ url, canEdit, onChange }: { url: string | null; canEdit: b
         </div>
       )}
     </div>
+  );
+}
+
+/** Buttons for the user's own profile picture; the picture itself is the Avatar beside their name. */
+function ProfilePicture({ url, onChange }: ImageProps) {
+  const { picker, busy, error, remove, open } = useOwnImage('photo', 'profile picture', onChange);
+  return (
+    <>
+      <div className="profile-photo">
+        {picker}
+        <div className="profile-photo-actions">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={open} disabled={busy}>
+            {busy ? 'Saving…' : url ? 'Change profile picture' : 'Upload profile picture'}
+          </button>
+          {url && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={remove} disabled={busy} aria-label="Remove profile picture">
+              Remove
+            </button>
+          )}
+        </div>
+        <span className="field-hint">PNG, JPEG or WebP, up to 2 MB.</span>
+      </div>
+      {error && <Alert tone="error">{error}</Alert>}
+    </>
   );
 }
 

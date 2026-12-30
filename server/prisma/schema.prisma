@@ -57,6 +57,8 @@ model UserProfile {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// Public URL of the cover photo in the cover bucket, under users/<userId>/.
   coverUrl  String?
+  /// Public URL of the profile picture, in the same bucket and folder.
+  photoUrl  String?
   updatedAt DateTime @updatedAt
 }
 

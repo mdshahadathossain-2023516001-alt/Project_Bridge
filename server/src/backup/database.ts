@@ -75,7 +75,7 @@ export async function restoreDatabase(store: BackupStore, targetUrl: string, wan
   }
 }
 
-/** Cover images are saved with their full address, so they must point at the Supabase project now in use. */
+/** Cover images and profile pictures are saved with their full address, so they must point at the Supabase project now in use. */
 export async function repointCovers(targetUrl: string, supabaseUrl: string, coverBucket: string): Promise<number> {
   const db = new PrismaClient({ datasourceUrl: targetUrl });
   const path = `/storage/v1/object/public/${coverBucket}/`;
@@ -87,7 +87,10 @@ export async function repointCovers(targetUrl: string, supabaseUrl: string, cove
     const profiles = await db.$executeRaw`
       UPDATE "UserProfile" SET "coverUrl" = ${base} || substr("coverUrl", strpos("coverUrl", ${path}))
       WHERE strpos("coverUrl", ${path}) > 0`;
-    return projects + profiles;
+    const photos = await db.$executeRaw`
+      UPDATE "UserProfile" SET "photoUrl" = ${base} || substr("photoUrl", strpos("photoUrl", ${path}))
+      WHERE strpos("photoUrl", ${path}) > 0`;
+    return projects + profiles + photos;
   } finally {
     await db.$disconnect();
   }

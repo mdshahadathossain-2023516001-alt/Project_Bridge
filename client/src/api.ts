@@ -9,6 +9,7 @@ export interface User {
   status: AccountStatus;
   hasPassword: boolean;
   googleLinked: boolean;
+  photoUrl: string | null;
 }
 
 export interface ProjectCard {

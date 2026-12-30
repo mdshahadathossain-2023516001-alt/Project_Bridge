@@ -333,7 +333,7 @@ describe('Every GET route', () => {
     for (const viewer of Object.keys(ROLE_OF) as SignedIn[]) {
       const me = await agents[viewer].get('/api/auth/me');
       expect(me.body.user.email).toBe(users[viewer].email);
-      expect(fields(me.body.user)).toEqual(['email', 'googleLinked', 'hasPassword', 'id', 'name', 'role', 'status']);
+      expect(fields(me.body.user)).toEqual(['email', 'googleLinked', 'hasPassword', 'id', 'name', 'photoUrl', 'role', 'status']);
     }
   });
 });

@@ -3,7 +3,7 @@
 Every night at 02:30 (Dhaka time) the Oracle server saves two things to a private Oracle Object Storage bucket:
 
 - **The database**, as one `pg_dump` file under `db/`.
-- **The images**, screenshots and covers, under `images/`. Only new ones are copied.
+- **The images**, screenshots, covers and profile pictures, under `images/`. Only new ones are copied.
 
 If either part fails, the other is still saved and the team is emailed. The server can add backups but cannot delete them.
 

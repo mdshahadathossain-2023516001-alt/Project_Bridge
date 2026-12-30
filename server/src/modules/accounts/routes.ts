@@ -16,26 +16,30 @@ import * as accounts from './service.js';
 export const accountsRouter = Router();
 
 const maxMb = config.media.maxBytes / (1024 * 1024);
-const coverUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: config.media.maxBytes, files: 1 },
-  fileFilter: (_req, file, cb) => {
-    if (ACCEPTED_IMAGE_TYPES.includes(file.mimetype)) cb(null, true);
-    else cb(new HttpError(400, 'INVALID_FILE', 'The cover photo must be a PNG, JPEG or WebP image.'));
-  },
-}).single('cover');
 
-/** Runs the upload and turns multer's errors into the API's error shape. */
-const cover: RequestHandler = (req, res, next) => {
-  coverUpload(req, res, (err: unknown) => {
-    if (err instanceof multer.MulterError) {
-      const tooLarge = err.code === 'LIMIT_FILE_SIZE';
-      next(new HttpError(400, tooLarge ? 'FILE_TOO_LARGE' : 'INVALID_FILE', tooLarge ? `The cover photo must be at most ${maxMb} MB.` : 'Upload one image, using the "cover" field.'));
-      return;
-    }
-    next(err);
-  });
-};
+/** Reads one image from the named form field and turns multer's errors into the API's error shape. */
+function oneImage(field: string, label: string): RequestHandler {
+  const read = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: config.media.maxBytes, files: 1 },
+    fileFilter: (_req, file, cb) => {
+      if (ACCEPTED_IMAGE_TYPES.includes(file.mimetype)) cb(null, true);
+      else cb(new HttpError(400, 'INVALID_FILE', `The ${label} must be a PNG, JPEG or WebP image.`));
+    },
+  }).single(field);
+  return (req, res, next) => {
+    read(req, res, (err: unknown) => {
+      if (err instanceof multer.MulterError) {
+        const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+        next(new HttpError(400, tooLarge ? 'FILE_TOO_LARGE' : 'INVALID_FILE', tooLarge ? `The ${label} must be at most ${maxMb} MB.` : `Upload one image, using the "${field}" field.`));
+        return;
+      }
+      next(err);
+    });
+  };
+}
+const cover = oneImage('cover', 'cover photo');
+const photo = oneImage('photo', 'profile picture');
 
 /**
  * Tells the client which sign-in options this server supports, so the Google button shows exactly
@@ -82,8 +86,8 @@ accountsRouter.post('/logout', async (req, res) => {
   res.status(204).end();
 });
 
-accountsRouter.get('/me', requireAuth, (req, res) => {
-  res.json({ user: req.user });
+accountsRouter.get('/me', requireAuth, async (req, res) => {
+  res.json({ user: { ...req.user, photoUrl: await profile.imageUrl(req.user!.id, 'photo') } });
 });
 
 /** The signed-in user's own cover photo and activity statistics. Reading, so RESTRICTED accounts may too. */
@@ -93,11 +97,20 @@ accountsRouter.get('/me/profile', requireAuth, async (req, res) => {
 
 // Changing one's own profile is editing, so it shares the `edit` gate: every role, not while RESTRICTED.
 accountsRouter.post('/me/cover', requirePermission('edit'), cover, async (req, res) => {
-  res.json(await profile.setProfileCover(req.user!, req.file));
+  res.json({ coverUrl: await profile.setProfileImage(req.user!, 'cover', req.file) });
 });
 
 accountsRouter.delete('/me/cover', requirePermission('edit'), async (req, res) => {
-  await profile.removeProfileCover(req.user!);
+  await profile.removeProfileImage(req.user!, 'cover');
+  res.status(204).end();
+});
+
+accountsRouter.post('/me/photo', requirePermission('edit'), photo, async (req, res) => {
+  res.json({ photoUrl: await profile.setProfileImage(req.user!, 'photo', req.file) });
+});
+
+accountsRouter.delete('/me/photo', requirePermission('edit'), async (req, res) => {
+  await profile.removeProfileImage(req.user!, 'photo');
   res.status(204).end();
 });
 

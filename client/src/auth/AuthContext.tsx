@@ -7,6 +7,8 @@ interface AuthState {
   login(email: string, password: string): Promise<User>;
   logout(): Promise<void>;
   refresh(): Promise<void>;
+  /** Shows a changed profile picture everywhere at once, without asking the server again. */
+  setPhotoUrl(photoUrl: string | null): void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -44,7 +46,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  return <AuthContext.Provider value={{ user, loading, login, logout, refresh }}>{children}</AuthContext.Provider>;
+  const setPhotoUrl = useCallback((photoUrl: string | null) => setUser((u) => (u ? { ...u, photoUrl } : u)), []);
+
+  return <AuthContext.Provider value={{ user, loading, login, logout, refresh, setPhotoUrl }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthState {
