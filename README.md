@@ -100,6 +100,7 @@ server/
   src/lib/google.ts           Google ID-token verification
   src/lib/storage.ts          screenshot storage (Supabase Storage, or in-memory for tests)
   src/lib/audit.ts            shared audit-log writer
+  src/backup/                 NFR-R2 nightly backup and restore, run on the production server (docs/backups.md)
   src/middleware/             session (NFR-S3), requireAuth/requireRole/requirePermission (I1, table in server/src/lib/permissions.ts), rate limits (NFR-S1), validation
   src/modules/accounts/       FR01 register / login / Google / logout / forgot / reset
   src/modules/projects/       FR02–FR04 drafts, submit, revisions, screenshots, team, progress, milestones, hide, delete

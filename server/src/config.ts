@@ -60,6 +60,11 @@ export const config = {
     /** A signed URL stays valid after its project is hidden or deleted, so it is kept short. */
     signedUrlTtlSeconds: 15 * 60,
   },
+  /** Nightly backup (NFR-R2, docs/backups.md). The address is a secret: it opens every backup. */
+  backup: {
+    parUrl: process.env.BACKUP_PAR_URL ?? '',
+    alertEmail: process.env.BACKUP_ALERT_EMAIL ?? '',
+  },
   /** OAuth client ID for "Sign in with Google"; empty disables it. */
   googleClientId: process.env.GOOGLE_CLIENT_ID ?? '',
   mail: {

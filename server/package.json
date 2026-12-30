@@ -12,6 +12,8 @@
     "db:migrate": "prisma migrate dev",
     "db:reset": "prisma migrate reset --force",
     "seed": "tsx prisma/seed.ts",
+    "backup": "tsx src/backup/run.ts",
+    "backup:restore": "tsx src/backup/restore.ts",
     "generate": "node scripts/generate.mjs",
     "predev": "npm run generate",
     "prestart": "npm run generate",

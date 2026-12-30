@@ -1,0 +1,11 @@
+# /etc/systemd/system/projectbridge-backup.timer: runs the backup every night. Setup steps: docs/backups.md
+[Unit]
+Description=ProjectBridge backup every night
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Asia/Dhaka
+# If the server was off at 02:30, run as soon as it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

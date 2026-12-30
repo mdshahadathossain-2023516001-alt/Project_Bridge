@@ -1,0 +1,16 @@
+# /etc/systemd/system/projectbridge-backup.service: one backup run. Setup steps: docs/backups.md
+[Unit]
+Description=ProjectBridge backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=projectbridge
+WorkingDirectory=/srv/projectbridge/server
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/npm run backup
+TimeoutStartSec=2h
+UMask=0077
+PrivateTmp=yes
+NoNewPrivileges=yes

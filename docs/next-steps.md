@@ -19,7 +19,8 @@ Last full check (22 Nov, before pushing): both typechecks, the client build, and
 | Screenshot links | Done (step 8, 22 Nov): `SignedUrlCache` in `server/src/lib/storage.ts` reuses each link while more than half its 15 minutes remain. A project page with 3 screenshots went from 1.8 s to about 0.6 s on repeat views. |
 | Google button | Done (step 9, 22 Nov): `GOOGLE_CLIENT_ID` in `server/.env` is the only setting; the button reads it from `GET /api/auth/config`, and `VITE_GOOGLE_CLIENT_ID` is gone. |
 | CI (NFR-M3) | Built (step 10, 22 Nov): `.github/workflows/ci.yml` runs both typechecks, the client build and the full suite on every push and pull request. Needs the `TEST_DATABASE_URL` secret in each repository before the tests run. |
-| Final docs | Missing: deployment guide, backup steps, load test, accessibility and usability records. |
+| Backups (NFR-R2) | Built 30 Dec: a nightly database and image backup to Oracle Object Storage, and a restore, rehearsed on local databases only. Still to do on the server: set it up and practise one restore (`docs/backups.md`). |
+| Final docs | Missing: deployment guide, load test, accessibility and usability records. |
 
 ## Plan to 7 Dec: pass the gate
 
@@ -51,7 +52,7 @@ Step 4's migration adds `User.emailVerifiedAt` (backfilled for every existing ac
 | # | Work | Owner | Done when |
 |---|------|-------|-----------|
 | 12 | Load test | Rakibul | k6 or autocannon run on feed, search and project view at 50 concurrent users; results and the server's limits written up |
-| 13 | Deployment guide and backup steps | Shezad | `docs/deployment.md`: env vars (names only), build, start, Supabase backup and restore tried once |
+| 13 | Deployment guide and backup steps | Shezad | `docs/deployment.md`: env vars (names only), build, start. Backup steps are written (`docs/backups.md`); set them up on the server and try one restore |
 | 14 | Accessibility and usability records | Riyad | Keyboard and screen-reader check per page, contrast check in both themes; five-person usability test with tasks and findings |
 | 15 | Requirements traceability | Sourav | Table mapping each FR and NFR to its route, screen and test, built from `docs/route-security.md` |
 | 16 | Demo script and data | Sourav | Seeded demo database with realistic projects; a 10-minute walkthrough (guest → uploader publishes → admin reviews → professional contacts and offers → report and removal); backup recording in case the network fails |
