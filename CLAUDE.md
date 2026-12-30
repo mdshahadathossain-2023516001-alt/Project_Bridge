@@ -41,6 +41,7 @@ Demo accounts (password `Password123!`): `admin@projectbridge.test` (Sourav, Adm
 - Search suggestions show a term only after three different people have searched it in a week. Never show or score what fewer people typed.
 - Sign-up (FR01) creates no account: it stores a `PendingRegistration` and mails a one-time link (24 hours). `POST /api/auth/verify-email` creates the Uploader and signs them in. Every `User` row has a proven address, by link, Google or the 21 Nov backfill. In tests, use `registerAndVerify()` from `tests/helpers.ts` to make an account through the real flow.
 - Multi-step changes that must stay consistent go in one `prisma.$transaction(async (tx) => …, TX_OPTIONS)`. Inside it use only `tx`, never the global `prisma`. Pass `tx` to `audit()` and `notify()`. Admin decisions write an audit row with `oldValue` and `newValue` and notify the affected user in that same transaction. Use a conditional `updateMany` (for example `where: { id, status: 'PENDING' }`) so a decision cannot happen twice.
+- No route may create an Admin. `npm run first-admin -- <email>` (`server/src/cli/firstAdmin.ts`) makes the first one of a new database and refuses once any Admin exists.
 - Private free text goes through `encrypt(text, '<Model>.<column>')` and `decrypt` from `server/src/lib/crypto.ts`.
 - Add tests for the denied cases, not only the allowed ones.
 

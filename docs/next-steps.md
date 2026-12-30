@@ -52,7 +52,7 @@ Step 4's migration adds `User.emailVerifiedAt` (backfilled for every existing ac
 | # | Work | Owner | Done when |
 |---|------|-------|-----------|
 | 12 | Load test | Rakibul | k6 or autocannon run on feed, search and project view at 50 concurrent users; results and the server's limits written up |
-| 13 | Deployment guide and backup steps | Shezad | `docs/deployment.md`: env vars (names only), build, start. Backup steps are written (`docs/backups.md`); set them up on the server and try one restore |
+| 13 | Deployment guide and backup steps | Shezad | `docs/deployment.md`: env vars (names only), build, start. Never seed the live database; make its Admin with `npm run first-admin` (see the README). Backup steps are written (`docs/backups.md`); set them up on the server and try one restore |
 | 14 | Accessibility and usability records | Riyad | Keyboard and screen-reader check per page, contrast check in both themes; five-person usability test with tasks and findings |
 | 15 | Requirements traceability | Sourav | Table mapping each FR and NFR to its route, screen and test, built from `docs/route-security.md` |
 | 16 | Demo script and data | Sourav | Seeded demo database with realistic projects; a 10-minute walkthrough (guest → uploader publishes → admin reviews → professional contacts and offers → report and removal); backup recording in case the network fails |

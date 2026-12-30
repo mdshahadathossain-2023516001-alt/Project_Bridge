@@ -12,7 +12,7 @@ A platform connecting university projects with industry support. This is the CSE
 | Backend | Node.js + Express 5 + TypeScript (`server/`) |
 | Database | **Supabase Postgres** via Prisma ORM. Tables are in the `public` schema with Row Level Security on, so Supabase's Data API can't read them; only the Express server can. |
 | Sign-in | Email + password, or **Sign in with Google** (Google Identity Services) |
-| Email | nodemailer over Gmail SMTP, used for password reset only |
+| Email | nodemailer over Gmail SMTP, used for sign-up links, password resets and failed-backup alerts |
 | Tests | Vitest + Supertest against a separate `projectbridge_test` schema |
 
 ## Setup
@@ -85,6 +85,18 @@ The password for every seeded account is **`Password123!`**.
 | pro@projectbridge.test | Professional | Active |
 | uploader@projectbridge.test | Uploader | Active |
 | banned@projectbridge.test | Professional | **Banned** |
+
+### The first Admin of a new database
+The demo accounts must never exist on the live site: their password is on this page. No screen or route can create an Admin, so on a new, unseeded database:
+
+1. Sign up on the site with a fresh account and open the link in the email.
+2. On the server, in `server/`, run this as the app's user:
+   ```bash
+   npm run first-admin -- you@example.com
+   ```
+3. Reload the site. The Admin area is there, and the audit log shows the change as made by "System".
+
+It works once: as soon as the database has an Admin, it refuses and changes nothing. It also refuses an account that has not confirmed its email or is restricted, suspended or banned.
 
 ## Sharing work in the team
 
