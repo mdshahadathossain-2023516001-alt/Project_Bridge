@@ -21,7 +21,7 @@ cd server && npx tsc --noEmit && cd ../client && npx tsc --noEmit   # typecheck 
 
 `server/.env` is not in git; get it privately from the team lead. Never commit it, print its values, or paste them into a chat. The client needs no `.env`: the Google button reads `GET /api/auth/config`, so `GOOGLE_CLIENT_ID` in `server/.env` is the only Google setting. Everyone sharing the database must use the same `ENCRYPTION_KEYS`, or encrypted text (report reasons, contact introductions) reads as blank.
 
-Demo accounts (password `Password123!`): `admin@projectbridge.test` (Sourav, Admin), `pro@projectbridge.test` (Shehzad, Professional), `uploader@projectbridge.test` (Rakibul, Uploader), `banned@projectbridge.test` (Pushy, banned).
+Demo accounts (password `Password123!`, except the Admin on the shared database, whose password is private and must never be written in the repo): `admin@projectbridge.test` (Sourav, Admin), `pro@projectbridge.test` (Shehzad, Professional), `uploader@projectbridge.test` (Rakibul, Uploader), `banned@projectbridge.test` (Pushy, banned).
 
 ## Rules for every change
 

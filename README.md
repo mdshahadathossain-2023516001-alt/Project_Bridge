@@ -77,7 +77,7 @@ In `server/.env` set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_SECURE=t
 If `SMTP_HOST` is empty, emails go to an **Ethereal test inbox and are not delivered**. The server console prints a warning, plus the text of each email, including its link, and a `Preview:` URL.
 
 ### Demo accounts (seeded)
-The password for every seeded account is **`Password123!`**.
+The seed script gives each new account the password **`Password123!`**. On the shared database the Admin has a private password instead: ask the team lead. Seeding again never changes the password of an account that already exists.
 
 | Email | Role | Status |
 |---|---|---|

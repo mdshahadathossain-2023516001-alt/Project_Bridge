@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
+/** Published in the README, so it is only for new accounts: seeding again never puts it back on one whose password was changed. */
 export const DEMO_PASSWORD = 'Password123!';
 
 const accounts = [
@@ -78,7 +79,7 @@ async function main() {
   for (const a of accounts) {
     const user = await prisma.user.upsert({
       where: { email: a.email },
-      update: { name: a.name, role: a.role, status: a.status, passwordHash },
+      update: { name: a.name, role: a.role, status: a.status },
       create: { ...a, passwordHash, emailVerifiedAt: new Date() },
     });
     users[a.role === 'UPLOADER' ? 'uploader' : a.role === 'ADMIN' ? 'admin' : a.status === 'BANNED' ? 'banned' : 'pro'] = user.id;
