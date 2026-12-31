@@ -86,6 +86,9 @@ The seed script gives each new account the password **`Password123!`**. On the s
 | uploader@projectbridge.test | Uploader | Active |
 | banned@projectbridge.test | Professional | **Banned** |
 
+### Hosting the live site
+[docs/vercel.md](docs/vercel.md) has the steps for Vercel.
+
 ### The first Admin of a new database
 The demo accounts must never exist on the live site: their password is on this page. No screen or route can create an Admin, so on a new, unseeded database:
 
@@ -112,6 +115,7 @@ server/
   src/lib/google.ts           Google ID-token verification
   src/lib/storage.ts          screenshot storage (Supabase Storage, or in-memory for tests)
   src/lib/audit.ts            shared audit-log writer
+  src/vercel/                 entry points for hosting on Vercel, used by api/ (docs/vercel.md)
   src/backup/                 NFR-R2 nightly backup and restore, run on the production server (docs/backups.md)
   src/middleware/             session (NFR-S3), requireAuth/requireRole/requirePermission (I1, table in server/src/lib/permissions.ts), rate limits (NFR-S1), validation
   src/modules/accounts/       FR01 register / login / Google / logout / forgot / reset

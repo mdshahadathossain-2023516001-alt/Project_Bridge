@@ -2,6 +2,7 @@ import type { PaidOffer, Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { config } from '../../config.js';
+import { inBackground } from '../../lib/background.js';
 import { HttpError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { param } from '../../lib/params.js';
@@ -101,7 +102,7 @@ discoveryRouter.get('/search', async (req, res) => {
   };
   // Remember what signed-in people look for; failing to log must never fail the search.
   if (req.user && q && page === 1) {
-    void prisma.searchLog.create({ data: { userId: req.user.id, term: q.toLowerCase() } }).catch(() => undefined);
+    void inBackground(prisma.searchLog.create({ data: { userId: req.user.id, term: q.toLowerCase() } }).catch(() => undefined));
   }
 
   if (tier === 'GUEST') {

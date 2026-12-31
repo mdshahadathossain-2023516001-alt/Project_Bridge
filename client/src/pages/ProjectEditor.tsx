@@ -97,6 +97,15 @@ function Dropzone({ onFiles, disabled, children }: { onFiles: (files: FileList) 
   );
 }
 
+/** One request per screenshot: together they can be over what the host accepts in one request (4.5 MB on Vercel). */
+async function uploadShots(projectId: string, files: File[], onSaved: (ws: Workspace) => void) {
+  for (const file of files) {
+    const data = new FormData();
+    data.append('screenshots', file);
+    onSaved(await upload<Workspace>(`/projects/${projectId}/media`, data));
+  }
+}
+
 /** FR02 create/edit a draft, preview and submit; FR03 propose changes to a live project. */
 export function ProjectEditor() {
   const { id } = useParams();
@@ -209,9 +218,12 @@ export function ProjectEditor() {
       await upload(`/projects/${projectId}/cover`, data).catch((err) => failed.push(`the cover image was not accepted (${err instanceof ApiError ? err.message : 'upload failed'})`));
     }
     if (pendingShots.length) {
-      const data = new FormData();
-      for (const file of pendingShots) data.append('screenshots', file);
-      await upload(`/projects/${projectId}/media`, data).catch((err) => failed.push(`the screenshots were not accepted (${err instanceof ApiError ? err.message : 'upload failed'})`));
+      let saved = 0;
+      try {
+        await uploadShots(projectId, pendingShots, () => saved++);
+      } catch (err) {
+        failed.push(`${saved ? `only the first ${saved} of ${pendingShots.length} screenshots were saved` : 'the screenshots were not accepted'} (${err instanceof ApiError ? err.message : 'upload failed'})`);
+      }
     }
     return failed.length ? `${failed.join(' and ')}.` : null;
   }
@@ -284,12 +296,11 @@ export function ProjectEditor() {
     if (problem) return setMessage({ tone: 'error', text: problem });
     const room = MAX_SCREENSHOTS - (ws?.media.length ?? 0);
     if (files.length > room) return setMessage({ tone: 'error', text: `A project can have at most ${MAX_SCREENSHOTS} screenshots. There is room for ${room} more.` });
-    const data = new FormData();
-    for (const file of Array.from(files)) data.append('screenshots', file);
     setBusy(true);
     setMessage(null);
     try {
-      setWs(await upload<Workspace>(`/projects/${id}/media`, data));
+      // Shown one by one, so if one is refused the ones already saved are on screen.
+      await uploadShots(id, Array.from(files), setWs);
     } catch (err) {
       fail(err, 'Could not upload the screenshots.');
     } finally {

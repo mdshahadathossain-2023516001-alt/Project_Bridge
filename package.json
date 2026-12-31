@@ -13,6 +13,7 @@
     "test": "npm test -w server",
     "seed": "npm run seed -w server",
     "build": "npm run build -w client",
+    "build:vercel": "npm run vercel-build -w server && npm run build",
     "postinstall": "npm run generate -w server"
   },
   "devDependencies": {

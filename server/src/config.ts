@@ -41,6 +41,11 @@ export const config = {
   commentRateLimit: int('COMMENT_RATE_LIMIT', 30),
   contactRateLimit: int('CONTACT_RATE_LIMIT', 10),
   messageRateLimit: int('MESSAGE_RATE_LIMIT', 60),
+  /**
+   * Where the limiters count: "memory" for one server, "database" when several copies share a count.
+   * Vercel runs several copies, so it is the default there.
+   */
+  rateLimitStore: process.env.RATE_LIMIT_STORE || (process.env.VERCEL ? 'database' : 'memory'),
   guestCardLimit: 20,
   /** Lifetime of the guest cookie; a guest session older than this can never be used again. */
   guestSessionTtlMs: 30 * 24 * 60 * 60 * 1000,

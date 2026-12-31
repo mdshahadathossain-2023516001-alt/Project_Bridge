@@ -16,6 +16,7 @@
     "backup": "tsx src/backup/run.ts",
     "backup:restore": "tsx src/backup/restore.ts",
     "generate": "node scripts/generate.mjs",
+    "vercel-build": "node scripts/vercel-build.mjs",
     "predev": "npm run generate",
     "prestart": "npm run generate",
     "pretest": "npm run generate"
@@ -26,6 +27,7 @@
   "dependencies": {
     "@prisma/client": "^6.16.0",
     "@supabase/supabase-js": "^2.118.0",
+    "@vercel/functions": "^4.0.9",
     "bcryptjs": "^3.0.2",
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.2.0",

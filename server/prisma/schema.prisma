@@ -466,3 +466,13 @@ model RoleRequest {
 
   @@index([status, createdAt])
 }
+
+/// Attempts counted by the rate limiters when several copies of the API run at once (Vercel), so
+/// they share one count. Unused with RATE_LIMIT_STORE=memory. The key is a hash: no address or email.
+model RateLimit {
+  key     String   @id
+  hits    Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}

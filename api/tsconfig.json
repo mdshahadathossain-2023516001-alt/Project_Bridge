@@ -1,0 +1,6 @@
+{
+  "extends": "../server/tsconfig.json",
+  // Repeated here because Vercel's builder turns strict checking off when this file does not name a module type.
+  "compilerOptions": { "module": "NodeNext", "moduleResolution": "NodeNext", "strict": true },
+  "include": ["."]
+}

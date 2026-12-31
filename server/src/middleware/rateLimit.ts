@@ -1,5 +1,6 @@
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { config } from '../config.js';
+import { sharedStore } from '../lib/rateLimitStore.js';
 import { SESSION_COOKIE } from './session.js';
 
 const message = (msg: string) => ({ error: { code: 'RATE_LIMITED', message: msg } });
@@ -10,6 +11,8 @@ const WINDOW_MS = 15 * 60 * 1000;
  * request never reaches the database, and a request that turns out to be signed in is given back.
  * Requests carrying a session cookie are counted apart from those without one: a crowd of Guests
  * behind one campus address cannot shut out its signed-in users, and forged cookies are still limited.
+ * It always counts in memory, so on Vercel each copy of the API counts apart: asking the database
+ * would undo the point of refusing early.
  */
 export const guestLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -27,6 +30,7 @@ export const guestLimiter = rateLimit({
  * on every account. Used with `loginLimiter`, which protects each single account more tightly.
  */
 export const loginAddressLimiter = rateLimit({
+  store: sharedStore('loginAddress'),
   windowMs: WINDOW_MS,
   limit: config.loginMaxAttemptsPerAddress,
   skipSuccessfulRequests: true,
@@ -42,6 +46,7 @@ export const loginAddressLimiter = rateLimit({
  * sign-ins carry no email, so counting those would lock out everyone behind one campus address.
  */
 export const loginLimiter = rateLimit({
+  store: sharedStore('login'),
   windowMs: WINDOW_MS,
   limit: config.loginMaxAttempts,
   skipSuccessfulRequests: true,
@@ -57,6 +62,7 @@ export const loginLimiter = rateLimit({
 
 /** Wrong current passwords on a signed-in account, so a session left open cannot be used to guess it. */
 export const passwordChangeLimiter = rateLimit({
+  store: sharedStore('passwordChange'),
   windowMs: WINDOW_MS,
   limit: config.loginMaxAttempts,
   skipSuccessfulRequests: true,
@@ -68,6 +74,7 @@ export const passwordChangeLimiter = rateLimit({
 
 /** Invites say whether an address has an account, so they get the same throttle as register, per signed-in user. */
 export const inviteLimiter = rateLimit({
+  store: sharedStore('invite'),
   windowMs: WINDOW_MS,
   limit: config.inviteRateLimit,
   standardHeaders: 'draft-8',
@@ -78,6 +85,7 @@ export const inviteLimiter = rateLimit({
 
 /** Per signed-in user, so one account cannot flood the Admin queue. */
 export const reportLimiter = rateLimit({
+  store: sharedStore('report'),
   windowMs: WINDOW_MS,
   limit: config.reportRateLimit,
   standardHeaders: 'draft-8',
@@ -88,6 +96,7 @@ export const reportLimiter = rateLimit({
 
 /** Per signed-in user, against comment spam. */
 export const commentLimiter = rateLimit({
+  store: sharedStore('comment'),
   windowMs: WINDOW_MS,
   limit: config.commentRateLimit,
   standardHeaders: 'draft-8',
@@ -98,6 +107,7 @@ export const commentLimiter = rateLimit({
 
 /** Per signed-in user, so one account cannot flood others with requests. */
 export const contactLimiter = rateLimit({
+  store: sharedStore('contact'),
   windowMs: WINDOW_MS,
   limit: config.contactRateLimit,
   standardHeaders: 'draft-8',
@@ -108,6 +118,7 @@ export const contactLimiter = rateLimit({
 
 /** Per signed-in user, against message flooding. */
 export const messageLimiter = rateLimit({
+  store: sharedStore('message'),
   windowMs: WINDOW_MS,
   limit: config.messageRateLimit,
   standardHeaders: 'draft-8',
@@ -118,6 +129,7 @@ export const messageLimiter = rateLimit({
 
 /** Registration, resend and password-reset requests, which trigger emails. */
 export const authEmailLimiter = rateLimit({
+  store: sharedStore('authEmail'),
   windowMs: WINDOW_MS,
   limit: config.authRateLimit,
   standardHeaders: 'draft-8',

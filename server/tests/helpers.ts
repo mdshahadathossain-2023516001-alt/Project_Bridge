@@ -47,6 +47,7 @@ export async function resetDb() {
     prisma.project.deleteMany(),
     prisma.guestSession.deleteMany(),
     prisma.pendingRegistration.deleteMany(),
+    prisma.rateLimit.deleteMany(),
     prisma.userProfile.deleteMany(),
     prisma.user.deleteMany(),
   ]);
